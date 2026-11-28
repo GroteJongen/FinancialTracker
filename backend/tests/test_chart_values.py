@@ -114,11 +114,14 @@ def test_mixed_eur_etf_and_pln_bond_use_the_same_cost_and_value_as_dashboard(led
     monkeypatch.setattr(portfolio, "business_today", lambda: day)
     monkeypatch.setattr(portfolio_history, "business_today", lambda: day)
     monkeypatch.setattr(
-        nbp, "lookup", lambda currency, when: nbp.FxQuote(currency, when, when, D("4"), "TEST")
+        nbp,
+        "lookup",
+        lambda currency, when: nbp.FxQuote(currency, when, when, D("4"), "TEST"),
     )
     buy(client, own, IUSQ_LISTING_ID, "EUR", "10", "100")
     bond = client.post(
-        "/api/bond-accounts", json=dict(name="Mixed history", kind="STANDARD")
+        "/api/bond-accounts",
+        json=dict(name="Mixed history", kind="STANDARD"),
     ).json()
     assert client.post(f"/api/accounts/{bond['id']}/bonds", json=payload()).status_code == 201
     assert client.post("/api/portfolio/fx/refresh").json()["failed"] == 0
