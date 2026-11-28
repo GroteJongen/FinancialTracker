@@ -8,7 +8,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.application import portfolio, portfolio_history
-from app.domain.portfolio_history import Observation, history, simulate
+from app.domain.portfolio import Holding
+from app.domain.portfolio_history import Observation, history, observation_amounts, simulate
 from app.infrastructure.models import AccountContribution, AccountObservation
 from app.main import create_app
 from tests.test_bonds import account, payload
@@ -35,6 +36,20 @@ def test_zero_and_negative_simulation_are_not_optimistic_projections():
     assert down["summary"]["gain"] == "-50.00"
 
 
+def test_snapshots_preserve_fractional_costs_before_cross_account_aggregation(ledger):
+    _, engine, _, own = ledger
+    day = date(2026, 11, 28)
+    with Session(engine) as session, session.begin():
+        portfolio_history.record_observations(
+            session, {own: [Holding("ETF", D("0.004"), D("0.005"))]}, day
+        )
+    with Session(engine) as session:
+        row = session.get(AccountObservation, (own, day))
+        assert row.cost == D("0.004")
+        assert row.value == D("0.005")
+    assert observation_amounts([Holding("ETF", None, D("10"))])["cost"] is None
+
+
 @pytest.mark.parametrize("annual", ["-100", "101", "NaN", "Infinity"])
 def test_bad_simulation_rates_are_rejected(annual):
     with pytest.raises(ValueError):
@@ -43,7 +58,13 @@ def test_bad_simulation_rates_are_rejected(annual):
 
 def test_actual_history_uses_contributions_not_purchase_cost_and_preserves_gaps():
     start, middle, end = date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)
-    points = history({"a": start}, [("a", start, D("200"))], [Observation("a", middle, D("100"), D("110"), D("5"))], start, end)["points"]
+    points = history(
+        {"a": start},
+        [("a", start, D("200"))],
+        [Observation("a", middle, D("100"), D("110"), D("5"))],
+        start,
+        end,
+    )["points"]
     assert points[0]["contributions"] == "200.00"
     assert points[0]["value"] is None
     assert points[1]["value"] == "215.00"
@@ -68,7 +89,9 @@ def funding(client, account_id, amount="2000", day="2026-11-01", **extra):
     return client.post(f"/api/accounts/{account_id}/contributions", json=data), data
 
 
-def test_daily_snapshots_contributions_and_coupons_are_owner_scoped_and_counted_once(ledger, monkeypatch):
+def test_daily_snapshots_contributions_and_coupons_are_owner_scoped_and_counted_once(
+    ledger, monkeypatch
+):
     client, engine, _, _ = ledger
     freeze(monkeypatch, date(2026, 11, 28))
     own = account(client)
@@ -84,21 +107,44 @@ def test_daily_snapshots_contributions_and_coupons_are_owner_scoped_and_counted_
     assert result["summary"]["gain"] == "3.20"
     assert result["summary"]["value"] == "2003.20"
     assert len(result["contributions"]) == 1
+    assert client.get("/api/portfolio/history?years=1").status_code == 200
+    assert client.get("/api/portfolio/history?years=4").status_code == 422
     with Session(engine) as session:
-        assert session.scalar(select(func.count()).select_from(AccountObservation).where(AccountObservation.account_id == own)) == 1
-    assert client.post(f"/api/accounts/{own}/contributions", json=data | dict(amount="3000")).status_code == 409
+        assert (
+            session.scalar(
+                select(func.count())
+                .select_from(AccountObservation)
+                .where(AccountObservation.account_id == own)
+            )
+            == 1
+        )
+    assert (
+        client.post(
+            f"/api/accounts/{own}/contributions", json=data | dict(amount="3000")
+        ).status_code
+        == 409
+    )
 
 
 def test_simulation_is_read_only_and_does_not_create_funding_or_observations(ledger):
     client, engine, _, _ = ledger
-    response = client.post("/api/portfolio/simulation", json=dict(initial="1000", monthly="0", annual_rate="15", years=1))
+    response = client.post(
+        "/api/portfolio/simulation",
+        json=dict(initial="1000", monthly="0", annual_rate="15", years=1),
+    )
     assert response.status_code == 200
     assert response.json()["summary"]["value"] == "1150.00"
     with Session(engine) as session:
         assert session.scalar(select(func.count()).select_from(AccountContribution)) == 0
         assert session.scalar(select(func.count()).select_from(AccountObservation)) == 0
     for values in (dict(annual_rate="-100"), dict(initial=100), dict(initial="NaN"), dict(years=2)):
-        assert client.post("/api/portfolio/simulation", json=dict(initial="1000", monthly="0", annual_rate="15", years=1) | values).status_code == 422
+        assert (
+            client.post(
+                "/api/portfolio/simulation",
+                json=dict(initial="1000", monthly="0", annual_rate="15", years=1) | values,
+            ).status_code
+            == 422
+        )
 
 
 def test_cancellation_is_audited_and_retry_cannot_resurrect_an_entry(ledger):
@@ -125,17 +171,43 @@ def test_scope_and_group_filter_funding_and_foreign_owner_is_denied(ledger, monk
     funding(client, standard, "2000")
     response, _ = funding(client, ike, "3000")
     client.get("/api/portfolio")
-    assert client.get("/api/portfolio/history?scope=IKE").json()["summary"]["contributions"] == "3000.00"
+    assert (
+        client.get("/api/portfolio/history?scope=IKE").json()["summary"]["contributions"]
+        == "3000.00"
+    )
     group = client.post("/api/portfolios", json=dict(name="History", account_ids=[standard])).json()
-    assert client.get(f"/api/portfolio/history?portfolio_id={group['id']}").json()["summary"]["contributions"] == "2000.00"
-    with TestClient(create_app(settings.model_copy(update={"local_owner_id": uuid4()}), engine)) as other:
+    assert (
+        client.get(f"/api/portfolio/history?portfolio_id={group['id']}").json()["summary"][
+            "contributions"
+        ]
+        == "2000.00"
+    )
+    with TestClient(
+        create_app(settings.model_copy(update={"local_owner_id": uuid4()}), engine)
+    ) as other:
         assert other.get("/api/portfolio/history").json()["contributions"] == []
         assert other.get(f"/api/portfolio/history?portfolio_id={group['id']}").status_code == 404
         assert funding(other, standard)[0].status_code == 404
-        assert other.post(f"/api/accounts/{ike}/contributions/{response.json()['id']}/cancel", json=dict(reason="Foreign")).status_code == 404
+        assert (
+            other.post(
+                f"/api/accounts/{ike}/contributions/{response.json()['id']}/cancel",
+                json=dict(reason="Foreign"),
+            ).status_code
+            == 404
+        )
 
 
-@pytest.mark.parametrize("changes", [dict(amount="0"), dict(amount="-1"), dict(amount=100), dict(amount="1.001"), dict(trade_date="2099-01-01"), dict(owner_id=str(uuid4()))])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        dict(amount="0"),
+        dict(amount="-1"),
+        dict(amount=100),
+        dict(amount="1.001"),
+        dict(trade_date="2099-01-01"),
+        dict(owner_id=str(uuid4())),
+    ],
+)
 def test_invalid_funding_is_rejected(ledger, changes):
     client, _, _, own = ledger
     assert funding(client, own, **changes)[0].status_code == 422

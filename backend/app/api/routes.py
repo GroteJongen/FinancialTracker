@@ -10,11 +10,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.application.accounts import list_accounts
-from app.application.history_contracts import ContributionCreate, ContributionCancel, SimulationInput
-from app.application.portfolio_history import create_contribution, cancel_contribution, get_history
-from app.domain.portfolio_history import simulate
-from app.domain.purchases import business_today
-from app.application.purchases import PurchaseError
 from app.application.bond_contracts import (
     BondAccountCreate,
     BondCorrection,
@@ -29,11 +24,17 @@ from app.application.bonds import (
     get_bond_audit,
     get_bond_purchases,
 )
+from app.application.history_contracts import (
+    ContributionCancel,
+    ContributionCreate,
+    SimulationInput,
+)
 from app.application.market_prices import MappingCreate, configure
 from app.application.market_prices import refresh as refresh_yahoo
 from app.application.portfolio import get_portfolio, refresh_fx, save_bond_valuation
 from app.application.portfolio_contracts import BondValuationCreate
 from app.application.portfolio_groups import GroupCreate, GroupUpdate, list_groups, save_group
+from app.application.portfolio_history import cancel_contribution, create_contribution, get_history
 from app.application.purchase_contracts import (
     AuditResponse,
     ListingResponse,
@@ -42,6 +43,7 @@ from app.application.purchase_contracts import (
     PurchaseResponse,
 )
 from app.application.purchases import (
+    PurchaseError,
     correct_purchase,
     create_purchase,
     get_audit,
@@ -51,6 +53,8 @@ from app.application.stock_contracts import InvestmentAccountCreate, SecurityCre
 from app.application.stocks import catalogue, create_investment_account, create_stock
 from app.application.valuation_contracts import PriceCreate, PriceResponse, ValuationResponse
 from app.application.valuations import create_price, get_valuation
+from app.domain.portfolio_history import simulate
+from app.domain.purchases import business_today
 
 router = APIRouter(prefix="/api")
 PortfolioScope = Literal["ALL", "STANDARD", "IKE", "IKZE", "RETIREMENT"]
@@ -364,20 +368,44 @@ def bond_audit(
 
 
 @router.get("/portfolio/history")
-def portfolio_history(request: Request, scope: PortfolioScope = "ALL", portfolio_id: UUID | None = None, years: Literal[1, 3, 5] = 3, session: Session = Depends(get_session)):
-    return get_history(session, request.app.state.settings.local_owner_id, scope, portfolio_id, years)
+def portfolio_history(
+    request: Request,
+    scope: PortfolioScope = "ALL",
+    portfolio_id: UUID | None = None,
+    years: Literal["1", "3", "5"] = "3",
+    session: Session = Depends(get_session),
+):
+    return get_history(
+        session, request.app.state.settings.local_owner_id, scope, portfolio_id, int(years)
+    )
 
 
 @router.post("/accounts/{account_id}/contributions", status_code=201)
-def contribution(account_id: UUID, data: ContributionCreate, request: Request, response: Response, session: Session = Depends(get_session)):
-    result, created = create_contribution(session, request.app.state.settings.local_owner_id, account_id, data)
+def contribution(
+    account_id: UUID,
+    data: ContributionCreate,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+):
+    result, created = create_contribution(
+        session, request.app.state.settings.local_owner_id, account_id, data
+    )
     response.status_code = 201 if created else 200
     return result
 
 
 @router.post("/accounts/{account_id}/contributions/{contribution_id}/cancel")
-def cancel_funding(account_id: UUID, contribution_id: UUID, data: ContributionCancel, request: Request, session: Session = Depends(get_session)):
-    return cancel_contribution(session, request.app.state.settings.local_owner_id, account_id, contribution_id, data.reason)
+def cancel_funding(
+    account_id: UUID,
+    contribution_id: UUID,
+    data: ContributionCancel,
+    request: Request,
+    session: Session = Depends(get_session),
+):
+    return cancel_contribution(
+        session, request.app.state.settings.local_owner_id, account_id, contribution_id, data.reason
+    )
 
 
 @router.post("/portfolio/simulation")

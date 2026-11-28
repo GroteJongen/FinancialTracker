@@ -8,6 +8,16 @@ from decimal import Decimal, localcontext
 from app.domain.valuation import money
 
 
+def observation_amounts(holdings):
+    with localcontext(prec=80):
+        return {
+            key: sum((getattr(row, field) for row in holdings), Decimal(0))
+            if all(getattr(row, field) is not None for row in holdings)
+            else None
+            for key, field in (("cost", "cost"), ("value", "value"), ("income", "paid_income"))
+        }
+
+
 def month_after(start: date, months: int) -> date:
     index = start.year * 12 + start.month - 1 + months
     year, month = index // 12, index % 12 + 1
@@ -31,8 +41,17 @@ def simulate(initial: Decimal, monthly: Decimal, annual: Decimal, years: int, st
             if month:
                 value = value * factor + monthly
                 contributions += monthly
-            points.append(dict(date=month_after(start, month).isoformat(), contributions=money(contributions), value=money(value), gain=money(value - contributions)))
-    return dict(mode="simulation", annual_rate=format(annual, "f"), points=points, summary=points[-1])
+            points.append(
+                dict(
+                    date=month_after(start, month).isoformat(),
+                    contributions=money(contributions),
+                    value=money(value),
+                    gain=money(value - contributions),
+                )
+            )
+    return dict(
+        mode="simulation", annual_rate=format(annual, "f"), points=points, summary=points[-1]
+    )
 
 
 @dataclass(frozen=True)
@@ -44,10 +63,20 @@ class Observation:
     income: Decimal | None
 
 
-def history(starts: dict[str, date], flows: list[tuple[str, date, Decimal]], observations: list[Observation], start: date, end: date):
+def history(
+    starts: dict[str, date],
+    flows: list[tuple[str, date, Decimal]],
+    observations: list[Observation],
+    start: date,
+    end: date,
+):
     """No interpolation, invented past quotes, or purchases masquerading as deposits."""
     indexed = {(row.account_id, row.day): row for row in observations}
-    dates = sorted({start, end} | {row.day for row in observations if start <= row.day <= end} | {day for _, day, _ in flows if start <= day <= end})
+    dates = sorted(
+        {start, end}
+        | {row.day for row in observations if start <= row.day <= end}
+        | {day for _, day, _ in flows if start <= day <= end}
+    )
     points = []
     ordered = sorted(flows, key=lambda row: row[1])
     at = 0
@@ -75,5 +104,18 @@ def history(starts: dict[str, date], flows: list[tuple[str, date, Decimal]], obs
             gain = None if missing else sum(gains, Decimal(0))
             # Empty funding history cannot establish the investor's starting capital.
             value = contributions + gain if flows and gain is not None else None
-            points.append(dict(date=day.isoformat(), contributions=money(contributions), value=money(value), gain=money(gain) if value is not None else None))
-    return dict(mode="history", points=points, summary=points[-1], has_contributions=bool(flows), observed_points=sum(point["value"] is not None for point in points))
+            points.append(
+                dict(
+                    date=day.isoformat(),
+                    contributions=money(contributions),
+                    value=money(value),
+                    gain=money(gain) if value is not None else None,
+                )
+            )
+    return dict(
+        mode="history",
+        points=points,
+        summary=points[-1],
+        has_contributions=bool(flows),
+        observed_points=sum(point["value"] is not None for point in points),
+    )

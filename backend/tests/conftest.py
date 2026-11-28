@@ -109,8 +109,12 @@ def ledger(test_database):
         )
         session.execute(delete(PortfolioGroup).where(PortfolioGroup.owner_id == owner_id))
         account_ids = select(Account.id).where(Account.owner_id == owner_id)
-        session.execute(delete(AccountObservation).where(AccountObservation.account_id.in_(account_ids)))
-        session.execute(delete(AccountContribution).where(AccountContribution.account_id.in_(account_ids)))
+        session.execute(
+            delete(AccountObservation).where(AccountObservation.account_id.in_(account_ids))
+        )
+        session.execute(
+            delete(AccountContribution).where(AccountContribution.account_id.in_(account_ids))
+        )
         ids = select(Operation.id).where(Operation.account_id.in_(account_ids))
         bond_ids = select(BondPurchase.id).where(BondPurchase.account_id.in_(account_ids))
         session.execute(delete(BondValuation).where(BondValuation.purchase_id.in_(bond_ids)))

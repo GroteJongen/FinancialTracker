@@ -1,8 +1,8 @@
 """Owner-scoped contributions and observed daily valuations; no network I/O."""
 
-from datetime import datetime, timezone
-from decimal import Decimal
+from datetime import UTC, datetime
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -10,8 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.application.bonds import lock_owner
 from app.application.portfolio import records
 from app.application.purchases import PurchaseError, owned_account
-from app.domain.portfolio import summarize
-from app.domain.portfolio_history import Observation, history, month_after
+from app.domain.portfolio_history import Observation, history, month_after, observation_amounts
 from app.domain.purchases import business_today
 from app.domain.valuation import money
 from app.infrastructure.models import AccountContribution, AccountObservation
@@ -19,16 +18,27 @@ from app.infrastructure.models import AccountContribution, AccountObservation
 
 def record_observations(session, account_holdings, today):
     for account_id, holdings in account_holdings.items():
-        totals = summarize(holdings)
-        values = {key: Decimal(totals[field]) if totals[field] is not None else None for key, field in (("cost", "cost"), ("value", "value"), ("income", "paid_income"))}
-        session.execute(insert(AccountObservation).values(account_id=account_id, observed_on=today, **values).on_conflict_do_update(index_elements=["account_id", "observed_on"], set_=values | dict(recorded_at=datetime.now(timezone.utc))))
+        values = observation_amounts(holdings)
+        session.execute(
+            insert(AccountObservation)
+            .values(account_id=account_id, observed_on=today, **values)
+            .on_conflict_do_update(
+                index_elements=["account_id", "observed_on"],
+                set_=values | dict(recorded_at=datetime.now(UTC)),
+            )
+        )
 
 
 def create_contribution(session, owner, account_id, data):
     with session.begin():
         lock_owner(session, owner)
         owned_account(session, account_id, owner, lock=True)
-        previous = session.scalar(select(AccountContribution).where(AccountContribution.account_id == account_id, AccountContribution.request_id == data.request_id))
+        previous = session.scalar(
+            select(AccountContribution).where(
+                AccountContribution.account_id == account_id,
+                AccountContribution.request_id == data.request_id,
+            )
+        )
         if previous:
             if (previous.trade_date, previous.amount) != (data.trade_date, data.amount):
                 raise PurchaseError("Identyfikator wpłaty ma już inne dane.", 409)
@@ -43,11 +53,16 @@ def cancel_contribution(session, owner, account_id, contribution_id, reason):
     with session.begin():
         lock_owner(session, owner)
         owned_account(session, account_id, owner, lock=True)
-        row = session.scalar(select(AccountContribution).where(AccountContribution.account_id == account_id, AccountContribution.id == contribution_id))
+        row = session.scalar(
+            select(AccountContribution).where(
+                AccountContribution.account_id == account_id,
+                AccountContribution.id == contribution_id,
+            )
+        )
         if row is None:
             raise PurchaseError("Nie znaleziono wpłaty.", 404)
         if row.cancelled_at is None:
-            row.cancelled_at = datetime.now(timezone.utc)
+            row.cancelled_at = datetime.now(UTC)
             row.cancellation_reason = reason
         return dict(id=str(row.id), cancelled=True)
 
@@ -56,10 +71,30 @@ def get_history(session, owner: UUID, scope="ALL", portfolio_id=None, years=3):
     today = business_today()
     start = month_after(today, -12 * years)
     with session.begin():
-        accounts, securities, bonds = records(session, owner, scope, portfolio_id=portfolio_id)
-        flows = session.scalars(select(AccountContribution).where(AccountContribution.account_id.in_(accounts), AccountContribution.cancelled_at.is_(None), AccountContribution.trade_date <= today).order_by(AccountContribution.trade_date, AccountContribution.id)).all()
-        rows = session.scalars(select(AccountObservation).where(AccountObservation.account_id.in_(accounts), AccountObservation.observed_on.between(start, today)).order_by(AccountObservation.observed_on)).all()
-        starts = {str(key): value.created_at.date() for key, value in accounts.items()}
+        accounts, securities, bonds = records(
+            session, owner, scope, lock=True, portfolio_id=portfolio_id
+        )
+        flows = session.scalars(
+            select(AccountContribution)
+            .where(
+                AccountContribution.account_id.in_(accounts),
+                AccountContribution.cancelled_at.is_(None),
+                AccountContribution.trade_date <= today,
+            )
+            .order_by(AccountContribution.trade_date, AccountContribution.id)
+        ).all()
+        rows = session.scalars(
+            select(AccountObservation)
+            .where(
+                AccountObservation.account_id.in_(accounts),
+                AccountObservation.observed_on.between(start, today),
+            )
+            .order_by(AccountObservation.observed_on)
+        ).all()
+        starts = {
+            str(key): value.created_at.astimezone(ZoneInfo("Europe/Warsaw")).date()
+            for key, value in accounts.items()
+        }
         for operation, _, _, _ in securities:
             key = str(operation.account_id)
             starts[key] = min(starts[key], operation.trade_date)
@@ -69,5 +104,27 @@ def get_history(session, owner: UUID, scope="ALL", portfolio_id=None, years=3):
         for flow in flows:
             key = str(flow.account_id)
             starts[key] = min(starts[key], flow.trade_date)
-        result = history(starts, [(str(row.account_id), row.trade_date, row.amount) for row in flows], [Observation(str(row.account_id), row.observed_on, row.cost, row.value, row.income) for row in rows], start, today)
-        return result | dict(as_of=today.isoformat(), accounts=[dict(id=str(key), name=value.name) for key, value in accounts.items()], contributions=[dict(id=str(row.id), account_id=str(row.account_id), account_name=accounts[row.account_id].name, trade_date=row.trade_date.isoformat(), amount=money(row.amount)) for row in reversed(flows)])
+        result = history(
+            starts,
+            [(str(row.account_id), row.trade_date, row.amount) for row in flows],
+            [
+                Observation(str(row.account_id), row.observed_on, row.cost, row.value, row.income)
+                for row in rows
+            ],
+            start,
+            today,
+        )
+        return result | dict(
+            as_of=today.isoformat(),
+            accounts=[dict(id=str(key), name=value.name) for key, value in accounts.items()],
+            contributions=[
+                dict(
+                    id=str(row.id),
+                    account_id=str(row.account_id),
+                    account_name=accounts[row.account_id].name,
+                    trade_date=row.trade_date.isoformat(),
+                    amount=money(row.amount),
+                )
+                for row in reversed(flows)
+            ],
+        )
