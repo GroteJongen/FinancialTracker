@@ -276,3 +276,21 @@ def test_history_reconstructs_cpi_periods_and_coupon_or_capitalization(
     second = next(row for row in points if row["date"] == "2026-11-10")
     assert second["gain"] == ("94.00" if series.startswith("COI") else "111.90")
     assert second["value"] == ("1000.00" if series.startswith("COI") else "1111.90")
+
+
+def test_deposit_before_first_purchase_remains_in_timeline_as_idle_cash(ledger, monkeypatch):
+    client, _, _, _ = ledger
+    clock(monkeypatch)
+    own = account(client, name="Funding timeline")
+    assert client.post(f"/api/accounts/{own}/bonds", json=payload()).status_code == 201
+    response = client.post(
+        f"/api/accounts/{own}/contributions",
+        json=dict(request_id=str(uuid4()), trade_date="2026-11-01", amount="2000"),
+    )
+    assert response.status_code == 201
+    client.get("/api/portfolio")
+    result = client.get("/api/portfolio/history").json()
+    assert result["capital_basis"] == "contributions"
+    assert result["points"][0]["date"] == "2026-11-01"
+    assert result["points"][0]["contributions"] == "2000.00"
+    assert result["points"][0]["value"] == "2000.00"

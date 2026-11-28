@@ -17,6 +17,7 @@ from app.domain.portfolio_history import Observation, acquisition_cost, month_af
 from app.domain.purchases import business_today
 from app.infrastructure import bond_sources, nbp, yahoo_history
 from app.infrastructure.models import (
+    AccountContribution,
     BondSeriesCache,
     BondValuation,
     FxRate,
@@ -28,8 +29,17 @@ from app.infrastructure.models import (
 )
 
 
-def sample_dates(start, end, securities, bonds):
+def sample_dates(session, accounts, start, end, securities, bonds):
     entries = [row[0].trade_date for row in securities] + [row[0].trade_date for row in bonds]
+    entries.extend(
+        session.scalars(
+            select(AccountContribution.trade_date).where(
+                AccountContribution.account_id.in_(accounts),
+                AccountContribution.cancelled_at.is_(None),
+                AccountContribution.trade_date <= end,
+            )
+        )
+    )
     first = max(start, min(entries, default=start))
     dates = {first, end}
     for month in range(1, 62):
@@ -129,7 +139,7 @@ def count(needs):
 
 
 def reconstruct(session, accounts, securities, bonds, observed, start, today):
-    first, dates = sample_dates(start, today, securities, bonds)
+    first, dates = sample_dates(session, accounts, start, today, securities, bonds)
     needs, mappings, downloads, rates, terms, inflation = inputs(
         session, securities, bonds, dates, today
     )
@@ -252,7 +262,9 @@ def refresh_history(session, owner, scope="ALL", portfolio_id=None, years=3):
         accounts, securities, bonds = records(
             session, owner, scope, lock=True, portfolio_id=portfolio_id
         )
-        _, dates = sample_dates(month_after(today, -12 * years), today, securities, bonds)
+        _, dates = sample_dates(
+            session, accounts, month_after(today, -12 * years), today, securities, bonds
+        )
         needs, _, _, _, _, _ = inputs(session, securities, bonds, dates, today)
         for item in list(needs["quotes"].values())[:2]:
             listing_id, mapping_id, symbol, mic, currency, kind = item
@@ -377,7 +389,9 @@ def refresh_history(session, owner, scope="ALL", portfolio_id=None, years=3):
                         )
                         updated += int(result.scalar_one_or_none() is not None)
             failed += int(isinstance(value, Exception))
-        _, securities, bonds = records(session, owner, scope, portfolio_id=portfolio_id)
-        _, dates = sample_dates(month_after(today, -12 * years), today, securities, bonds)
+        accounts, securities, bonds = records(session, owner, scope, portfolio_id=portfolio_id)
+        _, dates = sample_dates(
+            session, accounts, month_after(today, -12 * years), today, securities, bonds
+        )
         remaining = count(inputs(session, securities, bonds, dates, today)[0])
     return dict(updated=updated, failed=failed, remaining=remaining)

@@ -204,3 +204,13 @@ CI https://github.com/GroteJongen/FinancialTracker/actions/runs/46188163668 (9d8
 Regresja API i przegladarki odtwarza syntetyczny przypadek kosztu 43894 PLN, wartosci 46825 PLN i wyniku 6,68% bez ani jednego wpisu wplat. Kwota, wynik i procent wykresu odpowiadaja podsumowaniu. Pierwsza linia jest jawnie Kosztem zakupow; endpoint nadal zwraca contributions=0 i nie tworzy zadnych przelewow. Test obejmuje rowniez filtr IKE i szacunek podatku z powrotem do brutto.
 
 Dodatkowo sprawdzono portfel mieszany ETF EUR + TOS PLN z atrapami NBP, historyczny koszt z transakcji, brak dawnych wycen, brak FX, czesciowe finansowanie, kupony w wyniku bez podbijania wartosci aktywow oraz wynik procentowy liczony przed zaokragleniem pieniedzy do groszy. Licznik dostepnych wycen nie uwzglednia sztucznych poczatkowych zer sprzed pierwszego zakupu. Po uzupelnieniu pelnych wplat zachowany jest dotychczasowy tryb wplat i wyniku.
+
+## FT-027 - Historyczne wyceny i symulacja wybranego portfela, 2026-11-28
+
+CI https://github.com/GroteJongen/FinancialTracker/actions/runs/46191529569 (2716d8c1): 287 testow backendu i 47 Playwright zaliczone. Ruff/format w trybie sprawdzania, TypeScript/ESLint/build, Alembic od pustej bazy do 0012 i zgodnosc modeli, Compose/restart/awaria bazy/gotowe obrazy oraz testy aktualizatora zaliczone. Bez operacji na rzeczywistych portfelach.
+
+Regresje obejmuja TOS0428 z miesieczna krzywa wyniku, zgodnosc ostatniego punktu z dashboardem, historyczne okresy COI/EDO z rzeczywistymi syntetycznymi wartosciami CPI, rozroznienie kuponow i kapitalizacji, pierwszenstwo zapisanych obserwacji, brak przyszlych cen w punkcie historycznym i historyczny FX kosztu. Testy pobierania sprawdzaja brak zajetego polaczenia DB podczas HTTP, cache, cooldown po awarii i odrzucenie wyniku po zmianie mapowania w trakcie pobierania. Brak wyceny blokuje symulacje portfela, obcy identyfikator grupy daje 404. Symulacja uzywa serwerowej wartosci wybranej grupy/scope nawet po przeslaniu innej kwoty initial. W przegladarce sprawdzono procentowa krzywa, widok PLN, bazowanie na aktualnych aktywach, zerowa wplate dodatkowa, manualny wariant i ekran 390 px.
+
+Osobne proby sieciowe zaliczone: NBP, listy TOS/COI/EDO i GUS, Yahoo live oraz Yahoo history. Historia IUSQ.DE/XETR/EUR zwrocila 1273 dzienne zamkniecia od 2021-11-29 do 2026-11-27. To test dostepnosci, nie gwarancja SLA nieoficjalnego API. Podzialy jednostek pozostawiaja luke do wdrozenia operacji korporacyjnych; nie dopisujemy dywidend ani cen z przyszlosci.
+
+Koncowa korekta osi czasu zachowuje rowniez rzeczywiste wplaty sprzed pierwszego zakupu jako nieoprocentowana gotowke. Dodano osobna regresje tego przypadku; wynik koncowego standardowego CI jest dolaczony do PR.

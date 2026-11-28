@@ -147,7 +147,7 @@ Status: Ukonczone - 273 testy backendu i 46 przegladarkowych zaliczone w CI. Bra
 
 ## FT-027 - Historyczna stopa zwrotu i symulacja aktualnego portfela
 
-Status: Weryfikacja w CI.
+Status: Implementacja gotowa do przegladu w PR.
 
 Historia ma domyslny widok procentowego wyniku od nabycia i alternatywny widok PLN. Uzupelnia miesieczne wyceny z dziennych cen zamkniecia Yahoo, historycznych NBP i rzeczywistych regul TOS/COI/EDO. Zapisane obserwacje maja pierwszenstwo. Braki nie sa interpolowane z dzisiejszej ceny. Symulacja domyslnie bazuje na biezacej wartosci wybranej grupy i filtra rachunkow, dodatkowa wplata wynosi 0. Wlasny kapital pozostaje opcja.
 
