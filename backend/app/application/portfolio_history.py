@@ -9,9 +9,15 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.application.bonds import lock_owner
-from app.application.portfolio import records
+from app.application.portfolio import cached_rates, records
 from app.application.purchases import PurchaseError, owned_account
-from app.domain.portfolio_history import Observation, history, month_after, observation_amounts
+from app.domain.portfolio_history import (
+    Observation,
+    acquisition_cost,
+    history,
+    month_after,
+    observation_amounts,
+)
 from app.domain.purchases import business_today
 from app.domain.valuation import money
 from app.infrastructure.models import AccountContribution, AccountObservation
@@ -114,6 +120,35 @@ def get_history(
         for flow in flows:
             key = str(flow.account_id)
             starts[key] = min(starts[key], flow.trade_date)
+        rates = cached_rates(
+            session,
+            {
+                (listing.currency, operation.trade_date)
+                for operation, _, listing, _ in securities
+                if listing.currency != "PLN"
+            },
+        )
+        acquisitions = []
+        for operation, details, listing, _ in securities:
+            quote = rates.get((listing.currency, operation.trade_date))
+            rate = Decimal(1) if listing.currency == "PLN" else quote.rate if quote else None
+            acquisitions.append(
+                (
+                    str(operation.account_id),
+                    operation.trade_date,
+                    acquisition_cost(
+                        details.quantity, details.unit_price, details.commission, rate
+                    ),
+                )
+            )
+        acquisitions.extend(
+            (
+                str(purchase.account_id),
+                purchase.trade_date,
+                acquisition_cost(purchase.quantity, purchase.unit_price, Decimal(0), Decimal(1)),
+            )
+            for purchase, _ in bonds
+        )
         result = history(
             starts,
             [(str(row.account_id), row.trade_date, row.amount) for row in flows],
@@ -125,6 +160,7 @@ def get_history(
             today,
             tax_enabled=tax_enabled,
             tax_rate=tax_rate,
+            acquisitions=acquisitions,
         )
         return result | dict(
             as_of=today.isoformat(),

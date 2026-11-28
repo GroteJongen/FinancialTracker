@@ -140,3 +140,7 @@ Status: Ukonczone - 255 testow backendu i 43 przegladarkowe zaliczone w CI. Domy
 ## FT-025 - Opcjonalny podatek na wykresie
 
 Status: Ukonczone - 267 testow backendu i 45 przegladarkowych zaliczone w CI. Checkbox Uwzględnij podatek od zysku, domyślnie wyłączony, z ręcznie definiowaną stawką 0-100%. Oba tryby wykresu liczą szacunek tylko od dodatniego wyniku, bez zmiany linii wpłat. Osobne pola brutto i kwota podatku, zachowanie braków danych, cofnięcie do brutto po odznaczeniu. Bez zmiany obserwacji i rejestru wpłat. Rozszerzenie otwartego PR #19.
+
+## FT-026 - Wykres zgodny z istniejącym portfelem
+
+Status: Ukonczone - 273 testy backendu i 46 przegladarkowych zaliczone w CI. Brak ręcznych wpłat nie blokuje wyceny. Gdy rejestr jest niepełny, pierwsza linia jest jawnie Kosztem zakupów, druga Wartością aktywów zgodną z podsumowaniem. Procent wyniku pochodzi z tych samych wartości i kosztu, także z kuponami. Koszt dawnych zakupów wynika z zapisanych transakcji i kursów NBP; brakujących wycen nie odtwarzamy. Żadne wpłaty nie są dopisywane do bazy.
