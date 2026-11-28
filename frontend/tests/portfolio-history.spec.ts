@@ -65,6 +65,7 @@ test('actual deposits survive reload, count once, respect filters, and can be ca
   await form.getByRole('button', { name: 'Zapisz wpłatę', exact: true }).click()
   await expect(chart.getByRole('alert')).toContainText('zachowane')
   await expect(form.getByLabel('Kwota wpłaty (PLN)', { exact: true })).toHaveValue('2000,00')
+  await form.getByLabel('Kwota wpłaty (PLN)', { exact: true }).fill('2000')
   await form.getByRole('button', { name: 'Zapisz wpłatę', exact: true }).click()
   const rows = chart.getByRole('table', { name: 'Zapisane wpłaty', exact: true }).locator('tbody tr')
   await expect(rows).toHaveCount(1)

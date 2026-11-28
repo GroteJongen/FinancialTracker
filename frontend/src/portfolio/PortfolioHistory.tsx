@@ -10,6 +10,13 @@ type HistoryData = { points: HistoryPoint[]; summary: HistoryPoint; has_contribu
 type SimulationData = { points: HistoryPoint[]; summary: HistoryPoint }
 const cash = (value: string | null | undefined) => value == null ? '—' : formatDecimal(value, 2) + ' PLN'
 const decimal = (value: string) => value.trim().replace(',', '.')
+const canonicalCash = (value: string) => {
+  const normalized = decimal(value)
+  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return normalized
+  const [whole, fraction = ''] = normalized.split('.')
+  const cents = fraction.replace(/0+$/, '')
+  return whole.replace(/^0+(?=\d)/, '') + (cents ? '.' + cents : '')
+}
 
 export default function PortfolioHistory({ query, version, ready }: { query: string; version: number; ready: boolean }) {
   const [open, setOpen] = useState(false)
@@ -85,7 +92,7 @@ function Contributions({ data }: { data: HistoryData }) {
     event.preventDefault()
     if (lock.current) return
     lock.current = true; setBusy(true); setError(''); setMessage('')
-    const body = JSON.stringify({ account_id: selected, trade_date: day, amount: decimal(amount) })
+    const body = JSON.stringify({ account_id: selected, trade_date: day, amount: canonicalCash(amount) })
     if (submission.current?.body !== body) submission.current = { body, id: crypto.randomUUID() }
     try {
       await request('/api/accounts/' + selected + '/contributions', { method: 'POST', body: JSON.stringify({ request_id: submission.current.id, trade_date: day, amount: decimal(amount) }) })
