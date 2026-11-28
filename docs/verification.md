@@ -178,3 +178,21 @@ CI https://github.com/GroteJongen/FinancialTracker/actions/runs/46182255880 (060
 Przegladarka sprawdza domyslne ukrycie opisow i metadanych obu typow aktywow, niezalezne rozwijanie wierszy, aria-expanded, Enter i spacje, ponowne zwiniecie, reset po odswiezeniu i szerokosc mobilna. Ostrzezenia o braku wyceny i awarii Yahoo pozostaja dostepne przy zamknietych sekcjach. Dotychczasowe testy NBP/Yahoo rozwijaja informacje przed odczytem udanego statusu, a reczna wycena obligacji jest otwierana ze szczegolow.
 
 Lokalnie git diff --check zaliczone. Testy wykonano na danych syntetycznych CI; nie odczytywano ani nie zmieniano rzeczywistych portfeli.
+
+## FT-024 - Historia wpłat i symulacja, 2026-11-28
+
+CI https://github.com/GroteJongen/FinancialTracker/actions/runs/46184625039 (7659e1d7): 255 testow backendu, 43 Playwright, Ruff/format, TypeScript/ESLint/build i Alembic zaliczone. Pelny Compose przechodzi start od pustej bazy do 0011, restart, awarie i powrot bazy oraz przejscie na obrazy z zachowaniem danych. Publiczne odczyty NBP/Yahoo/emisji/GUS przeszly osobno. Koncowy kod nie zawiera zadnego formatowania ani eksportera zrodel w workflow.
+
+Domena sprawdza efektywne 15% rocznie, kapitalizacje miesieczna, wplaty na koniec okresu, lata przestepne, zero i ujemne stopy, walidacje, brak wycen, brak finansowania i roznice wplat wzgledem kosztu. Test PostgreSQL potwierdza zachowanie kosztu 0,004 i wartosci 0,005 bez zaokraglenia konta do grosza. API obejmuje idempotencje i konflikt danych, jeden zapis na rachunek/dzien, audytowalne anulowanie, brak wskrzeszenia wpisu po ponowieniu, izolacje wlascicieli, filtry rachunkow/grup, poprawne okresy i brak jakichkolwiek zapisow symulacji.
+
+Playwright potwierdza brak zapytan wykresu przed rozwinieciem, dwie linie, parametry symulacji 15%/-50%/0%, walidacje -100%, widok mobilny, zachowanie wplat po odswiezeniu, brak duplikatu po utraconej odpowiedzi, anulowanie z powodem i reset wykresu przy zmianie filtra. Nowe finansowe rekordy sa wylacznie syntetyczne w CI. Lokalnie git diff --check zaliczone.
+
+Historia wycen zaczyna sie od wdrozenia i zapisuje sie przy odczycie portfela, bez harmonogramu. Nie pobrano historycznych kursow ani nie wygenerowano przeszlych wycen z dzisiejszej ceny. Wplaty wymagaja wpisania rzeczywistych przelewow PLN. Linia wartosci to wplaty + wynik aktywow brutto; brak wyplat i osobnej wyceny gotowki walutowej opisano w calculations.md.
+
+## FT-025 - Szacunek podatku na wykresie, 2026-11-28
+
+CI https://github.com/GroteJongen/FinancialTracker/actions/runs/46185954198 (4350a0bf): 267 testow backendu i 45 Playwright zaliczone, TypeScript/ESLint/build, Ruff/format, Alembic i pelny Compose z restartem i gotowymi obrazami rowniez. Koncowy kod przechodzi zwykle kontrole bez kroku formatowania zrodel w workflow. Bez nowej migracji dla podatku.
+
+Testy domeny obejmuja 0%, 12,5%, 19% i 100%, opodatkowanie tylko dodatniego wyniku, brak podatku od wplat i strat, zaokraglenie do groszy, brak pozornej straty przy 100%, brak danych, brak miesiecznego pobierania podatku z kapitalizowanego kapitalu oraz odrzucenie stawki ujemnej, powyzej 100%, NaN i Infinity. API obu trybow potwierdza wynik 1121,50 dla 1000 kapitalu i 150 zysku przy 19%, zachowanie historii brutto i niezmieniona obserwacje w bazie.
+
+Playwright sprawdza checkbox domyslnie wylaczony, edycje stawki z przecinkiem, kwote podatku, korekte tylko drugiej linii i wyniku, odrzucenie 101%, powrot do brutto po odznaczeniu, brak podatku od straty, tryby Historia/Symulacja i mobilny uklad. Stawka jest recznym szacunkiem przy zakonczeniu inwestycji, bez automatycznego rozliczania IKE/IKZE ani podatku juz pobranego. Dane syntetyczne CI, bez zmian rzeczywistych portfeli.

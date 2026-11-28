@@ -141,3 +141,9 @@ Kursy NBP do podsumowania w PLN pobierają się automatycznie po otwarciu strony
 Kafelek **Odsetki zarobione** pokazuje wszystkie odsetki obligacji od zakupu: narosłe, skapitalizowane i kupony, niezależnie od faktycznej wypłaty. Dotyczy także TOS i respektuje filtry portfela/IKE/IKZE. Kwota brutto jest już uwzględniona w wyniku.
 
 Dashboard ukrywa opisy i źródła pod przyciskiem **Informacje o wycenie**, a metadane aktywów pod **Szczegóły** w każdym wierszu. Sekcje są domyślnie zwinięte. Ostrzeżenia o brakach i błędach pozostają widoczne.
+
+## Wykres wpłat i symulacja
+
+W podsumowaniu kliknij **Pokaż wykres**. Tryb Historia korzysta z wybranego portfela i filtrów IKE/IKZE. Pod **Wpłaty na rachunki** zapisz rzeczywiste przelewy w PLN; zakupy nie są wpłatami. Wycenę rachunku zapisujemy przy otwarciu i odświeżeniu aplikacji, od chwili wdrożenia tej funkcji. Wcześniejsze brakujące wyceny pozostają nieznane. Symulacja pozwala ustawić kapitał początkowy, miesięczną wpłatę i roczną stopę (np. 15%) na 1, 3 lub 5 lat, bez zmiany danych. Wzory i ograniczenia: [obliczenia](docs/calculations.md#wykres-wpłat-i-wyniku-ft-024). Migracja 0011 wykonuje się przy aktualizacji obrazów.
+
+Na wykresie checkbox **Uwzględnij podatek od zysku** włącza edytowalny szacunek podatku (przykładowo 19%). Pomniejsza wyłącznie dodatni wynik drugiej linii, bez zmiany wpłat, zapisanej historii i podsumowania. Domyślnie wyłączony; szczegóły pod **Jak czytać wykres**.

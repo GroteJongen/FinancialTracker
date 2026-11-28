@@ -100,3 +100,9 @@ Migracja 0007 dodaje YahooListing: jawny symbol i ostatni poprawny kurs z czasem
 PortfolioGroup/PortfolioAccount grupuja rachunki wlasciciela bez przenoszenia operacji; API czyta konto/rodzaj rachunku niezaleznie od klasy aktywow. Prywatne ETF/REIT korzystaja ze wspolnego rejestru papierow i walidacji metadanych dostawcy; obligacje zachowuja osobny model wyceny. Definicje, zgodnosc i ograniczenia: portfolios.md.
 
 FT-018 usuwa frontendowe operacje ETF EUR: moduł instruments zawiera wspólny katalog i pozycję, shared zawiera klienta API/formatowanie i audyt. Backend zachowuje wspólne przypadki użycia purchases/valuations, ponieważ obsługują wszystkie instrumenty; GET valuation wymaga listing_id. Seed IUSQ i jego mapowanie Yahoo pozostają danymi katalogu, a nie osobnym przepływem UI.
+
+## Historia i symulacja FT-024
+
+account_contributions zawiera rzeczywiste wpłaty użytkownika w PLN, request_id i nieusuwalny ślad anulowania. account_observations przechowuje surowe sumy kosztu, wartości i kuponów dla rachunku/dnia w NUMERIC(78,24), aby nie zaokrąglać kont przed zsumowaniem. GET portfolio aktualizuje najnowszą obserwację bieżącego dnia w tej samej transakcji i pod blokadą właściciela. Historia łączy tylko aktualnie wybrane rachunki; grupa nie kopiuje ani nie sumuje innych grup.
+
+domain/portfolio_history.py liczy historię i miesięczną symulację Decimal. application/portfolio_history.py sprawdza właściciela i przeprowadza transakcje bez sieci. Frontend PortfolioHistory jest ładowany na żądanie; HistoryPlot przelicza liczby wyłącznie na współrzędne SVG. POST simulation jest obliczeniem tylko do odczytu i nie emituje zdarzenia aktualizacji danych.

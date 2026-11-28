@@ -342,3 +342,44 @@ class InflationRate(Base):
     fetched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.clock_timestamp()
     )
+
+
+class AccountContribution(Base):
+    __tablename__ = "account_contributions"
+    __table_args__ = (
+        UniqueConstraint("account_id", "request_id", name="uq_account_contribution_request"),
+        CheckConstraint("amount > 0 AND amount < 10000000000", name="ck_contribution_amount"),
+        CheckConstraint(
+            "(cancelled_at IS NULL AND cancellation_reason IS NULL) OR "
+            "(cancelled_at IS NOT NULL AND cancellation_reason IS NOT NULL "
+            "AND length(trim(cancellation_reason)) > 0)",
+            name="ck_contribution_cancellation",
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), index=True)
+    request_id: Mapped[UUID]
+    trade_date: Mapped[date] = mapped_column(Date)
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancellation_reason: Mapped[str | None] = mapped_column(String(500))
+
+
+class AccountObservation(Base):
+    __tablename__ = "account_observations"
+    __table_args__ = (
+        CheckConstraint(
+            "cost >= 0 AND value >= 0 AND income >= 0", name="ck_account_observation_amounts"
+        ),
+    )
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
+    observed_on: Mapped[date] = mapped_column(Date, primary_key=True)
+    cost: Mapped[Decimal | None] = mapped_column(Numeric(78, 24))
+    value: Mapped[Decimal | None] = mapped_column(Numeric(78, 24))
+    income: Mapped[Decimal | None] = mapped_column(Numeric(78, 24))
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
