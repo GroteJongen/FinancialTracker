@@ -92,3 +92,7 @@ Symulacja jest osobnym trybem obliczeń bez trwałych zmian portfela i bez autom
 ## ADR-035 - Szacunek podatku jako prezentacja wykresu
 
 Opcjonalny podatek jest parametrem odczytu historii oraz symulacji, a nie trwałą operacją finansową. Stawka jest ręczna, bez automatycznej interpretacji rodzaju rachunku. Domyślny wynik pozostaje brutto. Szacowany podatek dotyczy dodatniego wyniku w groszach przy zakończeniu inwestycji w danym punkcie. Kapitał symulacji rośnie brutto, bez cyklicznego pobierania podatku. Model zachowuje dane brutto, nie zmienia wpłat ani obserwacji i nie traktuje braków jako zera. Całość liczy Decimal w domenie; frontend przekazuje wyłącznie parametry i rysuje wartości otrzymane z API.
+
+## ADR-036 - Wycena niezależna od rejestru wpłat
+
+Usuwamy blokadę uzależniającą pokazanie aktywów od wpłat. Dla pustego lub niepełnego rejestru używamy kosztu zakupów jako wyraźnie nazwanego odniesienia, bez wpisywania fikcyjnych przelewów. Wartość aktywów i procent wyniku dla bieżącego punktu odpowiadają podsumowaniu tego samego zestawu rachunków. Faktyczne wpłaty pozostają odrębnymi danymi; po ich uzupełnieniu wraca tryb sumy wpłat z wynikiem. Nie zgadujemy historycznych cen; rekonstruujemy jedynie koszt z istniejących transakcji i dostępnych kursów kosztowych. Bez migracji.

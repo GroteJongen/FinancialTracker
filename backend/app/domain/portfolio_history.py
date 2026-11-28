@@ -13,12 +13,16 @@ def validate_tax(rate: Decimal):
         raise ValueError("Stawka podatku musi mieścić się w zakresie od 0% do 100%.")
 
 
-def chart_point(day, contributions, value, *, tax_enabled=False, tax_rate=Decimal("19"), investment_gain=None):
+def chart_point(
+    day, contributions, value, *, tax_enabled=False, tax_rate=Decimal("19"), investment_gain=None
+):
     with localcontext(prec=80):
-        gain = (
-            Decimal(money(investment_gain if investment_gain is not None else value - contributions))
-            if value is not None else None
+        raw_gain = (
+            (investment_gain if investment_gain is not None else value - contributions)
+            if value is not None
+            else None
         )
+        gain = Decimal(money(raw_gain)) if raw_gain is not None else None
         gross_value = Decimal(money(value)) if value is not None else None
         tax = None
         if gain is not None:
@@ -29,6 +33,11 @@ def chart_point(day, contributions, value, *, tax_enabled=False, tax_rate=Decima
                 if tax_enabled
                 else Decimal(0)
             )
+        performance_gain = (
+            max(raw_gain - tax, Decimal(0))
+            if raw_gain is not None and raw_gain >= 0
+            else raw_gain
+        )
         return dict(
             date=day.isoformat(),
             contributions=money(contributions),
@@ -38,8 +47,9 @@ def chart_point(day, contributions, value, *, tax_enabled=False, tax_rate=Decima
             tax=money(tax),
             value=money(gross_value - tax) if gross_value is not None else None,
             gain=money(gain - tax) if gain is not None else None,
-            gain_percent=money((gain - tax) / contributions * 100)
-            if gain is not None and contributions > 0 else None,
+            gain_percent=money(performance_gain / contributions * 100)
+            if performance_gain is not None and contributions > 0
+            else None,
         )
 
 
@@ -150,7 +160,9 @@ def history(
     basis = "contributions" if flows else "cost"
     for account in starts:
         row = indexed.get((account, end))
-        cash = sum((amount for key, when, amount in flows if key == account and when <= end), Decimal(0))
+        cash = sum(
+            (amount for key, when, amount in flows if key == account and when <= end), Decimal(0)
+        )
         if row and row.cost is not None and (row.income is None or cash + row.income < row.cost):
             basis = "cost"
     trades = sorted(acquisitions, key=lambda row: row[1])
@@ -187,28 +199,53 @@ def history(
                 costs.append(row.cost)
             gain = None if missing else sum(gains, Decimal(0))
             recorded_cost = None if missing else sum(costs, Decimal(0))
-            capital = contributions if basis == "contributions" else (
-                recorded_cost if recorded_cost is not None else
-                sum(known_costs.values(), Decimal(0)) if acquisitions and not unknown_costs else None
+            capital = (
+                contributions
+                if basis == "contributions"
+                else (
+                    recorded_cost
+                    if recorded_cost is not None
+                    else sum(known_costs.values(), Decimal(0))
+                    if acquisitions and not unknown_costs
+                    else None
+                )
             )
-            value = None if missing else (
-                contributions + gain if basis == "contributions" else sum(values, Decimal(0))
+            value = (
+                None
+                if missing
+                else (contributions + gain if basis == "contributions" else sum(values, Decimal(0)))
             )
             point = chart_point(
-                day, capital if capital is not None else Decimal(0), value,
-                tax_enabled=tax_enabled, tax_rate=tax_rate, investment_gain=gain,
+                day,
+                capital if capital is not None else Decimal(0),
+                value,
+                tax_enabled=tax_enabled,
+                tax_rate=tax_rate,
+                investment_gain=gain,
             )
             point["contributions"] = money(contributions)
             point["capital"] = money(capital)
-            point["gain_percent"] = money(Decimal(point["gain"]) / recorded_cost * 100) if point["gain"] is not None and recorded_cost else None
+            performance_gain = (
+                max(gain - Decimal(point["tax"]), Decimal(0))
+                if gain is not None and gain >= 0 and point["tax"] is not None
+                else gain
+            )
+            point["gain_percent"] = (
+                money(performance_gain / recorded_cost * 100)
+                if performance_gain is not None and recorded_cost
+                else None
+            )
             points.append(point)
+    observed_dates = {row.day.isoformat() for row in observations}
     return dict(
         mode="history",
         points=points,
         summary=points[-1],
         has_contributions=bool(flows),
         capital_basis=basis,
-        observed_points=sum(point["value"] is not None and point["date"] in {row.day.isoformat() for row in observations} for point in points),
+        observed_points=sum(
+            point["value"] is not None and point["date"] in observed_dates for point in points
+        ),
         tax_enabled=tax_enabled,
         tax_rate=format(tax_rate, "f"),
     )
