@@ -26,8 +26,9 @@ export default function HistoryPlot({ points, simulated }: { points: HistoryPoin
     return points.map((point, index) => {
       const value = point[key]
       if (value == null) { active = false; return '' }
-      const command = active ? 'L' : 'M'
+      const command = active ? (key === 'contributions' ? 'H' : 'L') : 'M'
       active = true
+      if (command === 'H') return `H${x(index)} V${y(value)}`
       return `${command}${x(index)},${y(value)}`
     }).join(' ')
   }
@@ -45,7 +46,7 @@ export default function HistoryPlot({ points, simulated }: { points: HistoryPoin
     }}>
       <title>{simulated ? 'Symulacja' : 'Historia'}: wpłaty oraz wartość z wynikiem</title>
       <text x={left} y="14">Wartość (PLN)</text>
-      {[0, 1, 2, 3, 4].map((tick) => <g key={tick}><line x1={left} x2={right} y1={bottom - tick / 4 * (bottom - top)} y2={bottom - tick / 4 * (bottom - top)} className="history-grid" /><text x={left - 8} y={bottom - tick / 4 * (bottom - top) + 4} textAnchor="end">{(ceiling * tick / 4 / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} tys.</text></g>)}
+      {[0, 1, 2, 3, 4].map((tick) => <g key={tick}><line x1={left} x2={right} y1={bottom - tick / 4 * (bottom - top)} y2={bottom - tick / 4 * (bottom - top)} className="history-grid" /><text x={left - 8} y={bottom - tick / 4 * (bottom - top) + 4} textAnchor="end">{(ceiling * tick / 4).toLocaleString('pl-PL', { notation: 'compact', maximumFractionDigits: 1 })}</text></g>)}
       {tickIndices.map((i, n) => <text key={i} x={x(i)} y={bottom + 23} textAnchor={n === 0 ? 'start' : n === tickIndices.length - 1 ? 'end' : 'middle'}>{formatDate(points[i].date)}</text>)}
       <text x={(left + right) / 2} y={height - 4} textAnchor="middle">Data</text>
       <path d={path('contributions')} className="history-deposits-path" />

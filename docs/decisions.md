@@ -82,3 +82,9 @@ earned_interest to osobna informacja w pozycji, sumie portfela i podziale na kla
 ## ADR-033 - Szczegóły na żądanie
 
 Rozdzielamy podstawowe kwoty od opisów pomocniczych przy użyciu wspólnego komponentu Disclosure. Każdy przycisk ma własny stan, aria-expanded, aria-controls i stabilny identyfikator useId. Treść jest domyślnie ukryta atrybutem hidden. Wyniki odświeżeń są oznaczane jako ostrzeżenia na podstawie odpowiedzi API; błędy pozostają na zewnątrz zwiniętej sekcji. Nie klasyfikujemy błędów na podstawie przeszukiwania tekstu komunikatu. Bez zmian reguł finansowych, API i migracji.
+
+## ADR-034 - Wpłaty i obserwacje zamiast pozornej historii
+
+Nie utożsamiamy kosztu zakupów z przelewami inwestora. Rejestr wpłat jest osobny, przypisany do istniejącego rachunku i właściciela z serwera; anulowanie błędu zachowuje kwotę, datę, powód i czas. Wykres faktycznej historii powstaje z obserwacji, które aplikacja rzeczywiście zapisała, bez kopiowania obecnego kursu wstecz. Przed wdrożeniem nie istniał rejestr wpłat ani pełna historia notowań, więc brakujące punkty pozostają jawne. Pobrane dane są buforowane przez dotychczasowe integracje; wykres nie inicjuje dodatkowego pobierania cen ani płatnego API.
+
+Symulacja jest osobnym trybem obliczeń bez trwałych zmian portfela i bez automatycznego prognozowania rzeczywistych notowań. Obliczenia pieniężne są na backendzie, Numbers służą tylko do narysowania wykresu. Moduł nie ewidencjonuje wypłat z rachunku ani gotówki walutowej; druga linia jest wpłatami powiększonymi o wynik aktywów z podsumowania.

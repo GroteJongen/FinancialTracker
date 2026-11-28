@@ -132,3 +132,7 @@ Status: Ukonczone - 236 testow backendu i 39 przegladarkowych zaliczone w CI. Ka
 ## FT-023 - Zwijane informacje w portfelu
 
 Status: Ukonczone - 41 testow przegladarkowych oraz TypeScript/ESLint/build zaliczone w CI. Opisy zasad, źródeł i udanych odświeżeń pod przyciskiem Informacje o wycenie. Metadane pozycji, średni koszt, daty notowania i pobrania, naliczanie odsetek oraz ręczna wycena obligacji pod osobnym przyciskiem Szczegóły. Domyślnie zwinięte, sterowanie myszą i klawiaturą, aria-expanded i aria-controls. Główne kolumny, kwoty i ostrzeżenia pozostają widoczne. Bez zmian backendu i danych.
+
+## FT-024 - Wykres wpłat, wyniku i symulacja
+
+Status: Ukonczone - 255 testow backendu i 43 przegladarkowe zaliczone w CI. Domyślnie zwinięty wykres dwóch linii, historia i osobna symulacja, okresy 1/3/5 lat. Jawny rejestr rzeczywistych wpłat PLN na istniejące rachunki z idempotencją i audytowalnym anulowaniem błędów. Dzienna historia wycen zapisywana przy odświeżaniu portfela, filtry portfela/IKE/IKZE. Decimal na backendzie, hipotetyczna stopa roczna z miesięczną kapitalizacją i wpłatami. Migracja 0011 zachowuje istniejące aktywa. Brak rekonstrukcji starych kursów z obecnej ceny, brak pozornej historii.
