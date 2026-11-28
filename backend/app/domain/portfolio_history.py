@@ -3,9 +3,38 @@
 from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, localcontext
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 from app.domain.valuation import money
+
+
+def validate_tax(rate: Decimal):
+    if not rate.is_finite() or not Decimal(0) <= rate <= Decimal(100):
+        raise ValueError("Stawka podatku musi mieścić się w zakresie od 0% do 100%.")
+
+
+def chart_point(day, contributions, value, *, tax_enabled=False, tax_rate=Decimal("19")):
+    with localcontext(prec=80):
+        gain = Decimal(money(value - contributions)) if value is not None else None
+        gross_value = Decimal(money(value)) if value is not None else None
+        tax = None
+        if gain is not None:
+            tax = (
+                (max(gain, Decimal(0)) * tax_rate / 100).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+                if tax_enabled
+                else Decimal(0)
+            )
+        return dict(
+            date=day.isoformat(),
+            contributions=money(contributions),
+            gross_value=money(gross_value),
+            gross_gain=money(gain),
+            tax=money(tax),
+            value=money(gross_value - tax) if gross_value is not None else None,
+            gain=money(gain - tax) if gain is not None else None,
+        )
 
 
 def observation_amounts(holdings):
@@ -24,7 +53,11 @@ def month_after(start: date, months: int) -> date:
     return date(year, month, min(start.day, monthrange(year, month)[1]))
 
 
-def simulate(initial: Decimal, monthly: Decimal, annual: Decimal, years: int, start: date):
+def simulate(
+    initial: Decimal, monthly: Decimal, annual: Decimal, years: int, start: date,
+    *, tax_enabled=False, tax_rate=Decimal("19"),
+):
+    validate_tax(tax_rate)
     if years not in (1, 3, 5):
         raise ValueError("Wybierz okres 1, 3 lub 5 lat.")
     if any(not value.is_finite() for value in (initial, monthly, annual)):
@@ -42,15 +75,14 @@ def simulate(initial: Decimal, monthly: Decimal, annual: Decimal, years: int, st
                 value = value * factor + monthly
                 contributions += monthly
             points.append(
-                dict(
-                    date=month_after(start, month).isoformat(),
-                    contributions=money(contributions),
-                    value=money(value),
-                    gain=money(value - contributions),
+                chart_point(
+                    month_after(start, month), contributions, value,
+                    tax_enabled=tax_enabled, tax_rate=tax_rate,
                 )
             )
     return dict(
-        mode="simulation", annual_rate=format(annual, "f"), points=points, summary=points[-1]
+        mode="simulation", annual_rate=format(annual, "f"), points=points, summary=points[-1],
+        tax_enabled=tax_enabled, tax_rate=format(tax_rate, "f"),
     )
 
 
@@ -69,8 +101,10 @@ def history(
     observations: list[Observation],
     start: date,
     end: date,
+    *, tax_enabled=False, tax_rate=Decimal("19"),
 ):
     """No interpolation, invented past quotes, or purchases masquerading as deposits."""
+    validate_tax(tax_rate)
     indexed = {(row.account_id, row.day): row for row in observations}
     dates = sorted(
         {start, end}
@@ -105,11 +139,9 @@ def history(
             # Empty funding history cannot establish the investor's starting capital.
             value = contributions + gain if flows and gain is not None else None
             points.append(
-                dict(
-                    date=day.isoformat(),
-                    contributions=money(contributions),
-                    value=money(value),
-                    gain=money(gain) if value is not None else None,
+                chart_point(
+                    day, contributions, value,
+                    tax_enabled=tax_enabled, tax_rate=tax_rate,
                 )
             )
     return dict(
@@ -118,4 +150,6 @@ def history(
         summary=points[-1],
         has_contributions=bool(flows),
         observed_points=sum(point["value"] is not None for point in points),
+        tax_enabled=tax_enabled,
+        tax_rate=format(tax_rate, "f"),
     )

@@ -52,13 +52,15 @@ class SimulationInput(BaseModel):
     monthly: Decimal
     annual_rate: Decimal
     years: Literal[1, 3, 5] = 3
+    tax_enabled: bool = Field(default=False, strict=True)
+    tax_rate: Decimal = Decimal("19")
 
     @field_validator("initial", "monthly", mode="before")
     @classmethod
     def cash(cls, value):
         return amount(value)
 
-    @field_validator("annual_rate", mode="before")
+    @field_validator("annual_rate", "tax_rate", mode="before")
     @classmethod
     def rate(cls, value):
         return amount(value, signed=True)

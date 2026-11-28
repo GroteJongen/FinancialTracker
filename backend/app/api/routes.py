@@ -28,6 +28,7 @@ from app.application.history_contracts import (
     ContributionCancel,
     ContributionCreate,
     SimulationInput,
+    amount as chart_amount,
 )
 from app.application.market_prices import MappingCreate, configure
 from app.application.market_prices import refresh as refresh_yahoo
@@ -373,11 +374,17 @@ def portfolio_history(
     scope: PortfolioScope = "ALL",
     portfolio_id: UUID | None = None,
     years: Literal["1", "3", "5"] = "3",
+    tax_enabled: bool = False,
+    tax_rate: str = "19",
     session: Session = Depends(get_session),
 ):
-    return get_history(
-        session, request.app.state.settings.local_owner_id, scope, portfolio_id, int(years)
-    )
+    try:
+        return get_history(
+            session, request.app.state.settings.local_owner_id, scope, portfolio_id, int(years),
+            tax_enabled=tax_enabled, tax_rate=chart_amount(tax_rate, signed=True),
+        )
+    except ValueError as failure:
+        raise PurchaseError(str(failure), 422) from failure
 
 
 @router.post("/accounts/{account_id}/contributions", status_code=201)
@@ -411,6 +418,9 @@ def cancel_funding(
 @router.post("/portfolio/simulation")
 def portfolio_simulation(data: SimulationInput):
     try:
-        return simulate(data.initial, data.monthly, data.annual_rate, data.years, business_today())
+        return simulate(
+            data.initial, data.monthly, data.annual_rate, data.years, business_today(),
+            tax_enabled=data.tax_enabled, tax_rate=data.tax_rate,
+        )
     except ValueError as failure:
         raise PurchaseError(str(failure), 422) from failure

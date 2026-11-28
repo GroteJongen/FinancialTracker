@@ -39,3 +39,5 @@
 @media(max-width:640px){.history-metrics{gap:8px}.history-metrics dd{font-size:15px}.history-simulation,.history-funding-fields{grid-template-columns:minmax(0,1fr)}.history-rate-slider{grid-column:auto}.history-toolbar{align-items:stretch}.history-toolbar>label{justify-content:space-between}.history-toolbar>label,.history-toolbar>.portfolio-filters{width:100%}.history-point{flex-direction:column;gap:5px}.history-funding-fields button{width:100%}}
 
 .history-point span{min-width:0;overflow-wrap:anywhere}
+
+.history-tax-controls{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:18px 0}.history-tax-checkbox{display:flex;align-items:center;gap:9px;font-size:12px}.history-section .history-tax-checkbox input{width:auto;min-width:16px;min-height:16px;accent-color:#28533d}.history-tax-rate{display:flex;align-items:center;gap:10px;font-size:12px}.history-tax-rate input{max-width:100px}@media(max-width:640px){.history-tax-controls{align-items:stretch}.history-tax-rate{width:100%;justify-content:space-between}}

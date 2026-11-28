@@ -1,6 +1,7 @@
 """Owner-scoped contributions and observed daily valuations; no network I/O."""
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -67,7 +68,10 @@ def cancel_contribution(session, owner, account_id, contribution_id, reason):
         return dict(id=str(row.id), cancelled=True)
 
 
-def get_history(session, owner: UUID, scope="ALL", portfolio_id=None, years=3):
+def get_history(
+    session, owner: UUID, scope="ALL", portfolio_id=None, years=3,
+    *, tax_enabled=False, tax_rate=Decimal("19"),
+):
     today = business_today()
     start = month_after(today, -12 * years)
     with session.begin():
@@ -113,6 +117,8 @@ def get_history(session, owner: UUID, scope="ALL", portfolio_id=None, years=3):
             ],
             start,
             today,
+            tax_enabled=tax_enabled,
+            tax_rate=tax_rate,
         )
         return result | dict(
             as_of=today.isoformat(),

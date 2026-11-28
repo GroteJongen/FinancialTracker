@@ -25,14 +25,17 @@ export default function PortfolioHistory({ query, version, ready }: { query: str
   const [initial, setInitial] = useState('10000')
   const [monthly, setMonthly] = useState('2000')
   const [annual, setAnnual] = useState('15')
+  const [taxEnabled, setTaxEnabled] = useState(false)
+  const [taxRate, setTaxRate] = useState('19')
+  const taxParam = taxEnabled ? decimal(taxRate) : '19'
   const [history, setHistory] = useState<{ key: string; data: HistoryData } | null>(null)
   const [simulation, setSimulation] = useState<{ key: string; data: SimulationData } | null>(null)
   const [historyError, setHistoryError] = useState('')
   const [simulationError, setSimulationError] = useState('')
   const [retry, setRetry] = useState(0)
   const id = useId()
-  const key = query + '/' + version + '/' + years + '/' + retry
-  const simKey = JSON.stringify([initial, monthly, annual, years])
+  const key = query + '/' + version + '/' + years + '/' + retry + '/' + taxEnabled + '/' + taxParam
+  const simKey = JSON.stringify([initial, monthly, annual, years, taxEnabled, taxParam])
   const data = history?.key === key ? history.data : null
   const sim = simulation?.key === simKey ? simulation.data : null
   const fundingData = data ?? history?.data ?? null
@@ -40,22 +43,22 @@ export default function PortfolioHistory({ query, version, ready }: { query: str
     if (!open || mode !== 'history' || !ready) return
     const controller = new AbortController()
     let active = true
-    void request<HistoryData>('/api/portfolio/history?' + query + '&years=' + years, { signal: controller.signal })
+    void request<HistoryData>('/api/portfolio/history?' + query + '&years=' + years + '&tax_enabled=' + taxEnabled + '&tax_rate=' + encodeURIComponent(taxParam), { signal: controller.signal })
       .then((data) => { if (active) { setHistory({ key, data }); setHistoryError('') } })
       .catch((failure) => { if (active) setHistoryError(failure instanceof Error ? failure.message : 'Nie udało się pobrać historii.') })
     return () => { active = false; controller.abort() }
-  }, [open, mode, ready, query, years, key])
+  }, [open, mode, ready, query, years, key, taxEnabled, taxParam])
   useEffect(() => {
     if (!open || mode !== 'simulation') return
     const controller = new AbortController()
     let active = true
     const timer = setTimeout(() => {
-      void request<SimulationData>('/api/portfolio/simulation', { method: 'POST', signal: controller.signal, body: JSON.stringify({ initial: decimal(initial), monthly: decimal(monthly), annual_rate: decimal(annual), years: Number(years) }) })
+      void request<SimulationData>('/api/portfolio/simulation', { method: 'POST', signal: controller.signal, body: JSON.stringify({ initial: decimal(initial), monthly: decimal(monthly), annual_rate: decimal(annual), years: Number(years), tax_enabled: taxEnabled, tax_rate: taxParam }) })
         .then((data) => { if (active) { setSimulation({ key: simKey, data }); setSimulationError('') } })
         .catch((failure) => { if (active) setSimulationError(failure instanceof Error ? failure.message : 'Nie udało się obliczyć symulacji.') })
     }, 300)
     return () => { active = false; clearTimeout(timer); controller.abort() }
-  }, [open, mode, initial, monthly, annual, years, simKey])
+  }, [open, mode, initial, monthly, annual, years, simKey, taxEnabled, taxParam])
   const shown = mode === 'history' ? data : sim
   const error = mode === 'history' ? historyError : simulationError
   return <div className="portfolio-history">
@@ -63,15 +66,16 @@ export default function PortfolioHistory({ query, version, ready }: { query: str
     {open && <section id={id} aria-label="Wykres portfela" className="history-section">
       <div className="history-toolbar"><div role="group" aria-label="Tryb wykresu" className="portfolio-filters"><button type="button" aria-pressed={mode === 'history'} onClick={() => setMode('history')}>Historia</button><button type="button" aria-pressed={mode === 'simulation'} onClick={() => setMode('simulation')}>Symulacja</button></div><label>Okres<select aria-label="Okres wykresu" value={years} onChange={(event) => setYears(event.target.value)}><option value="1">1 rok</option><option value="3">3 lata</option><option value="5">5 lat</option></select></label></div>
       {mode === 'simulation' && <div className="history-simulation" role="group" aria-label="Parametry symulacji"><label>Kapitał początkowy (PLN)<input inputMode="decimal" value={initial} onChange={(event) => setInitial(event.target.value)} /></label><label>Miesięczna wpłata (PLN)<input inputMode="decimal" value={monthly} onChange={(event) => setMonthly(event.target.value)} /></label><label>Roczna stopa zwrotu (%)<input inputMode="decimal" value={annual} onChange={(event) => setAnnual(event.target.value)} /></label><label className="history-rate-slider">Zmień stopę zwrotu<input type="range" min="-99" max="100" step="0.5" value={Number.isFinite(Number(decimal(annual))) ? Math.min(100, Math.max(-99, Number(decimal(annual)))) : 15} onChange={(event) => setAnnual(event.target.value)} /></label></div>}
+      <div className="history-tax-controls"><label className="history-tax-checkbox"><input type="checkbox" checked={taxEnabled} onChange={(event) => setTaxEnabled(event.target.checked)} />Uwzględnij podatek od zysku</label>{taxEnabled && <label className="history-tax-rate">Stawka podatku (%)<input inputMode="decimal" value={taxRate} onChange={(event) => setTaxRate(event.target.value)} /></label>}</div>
       {error && <p role="alert" className="portfolio-warning">{error}{mode === 'history' && <button type="button" className="text-button" onClick={() => setRetry((value) => value + 1)}>Ponów pobranie historii</button>}</p>}
       {!shown && !error && <p role="status">{mode === 'history' ? 'Pobieranie historii…' : 'Obliczanie symulacji…'}</p>}
-      {shown && <><dl className="history-metrics" aria-live="polite"><div><dt>Wpłaty</dt><dd>{cash(shown.summary.contributions)}</dd></div><div><dt>{mode === 'simulation' ? 'Symulowana wartość' : 'Wpłaty + wynik'}</dt><dd>{cash(shown.summary.value)}</dd></div><div><dt>{mode === 'simulation' ? 'Symulowany wynik' : 'Wynik inwestycji'}</dt><dd>{cash(shown.summary.gain)}</dd></div></dl><HistoryPlot points={shown.points} simulated={mode === 'simulation'} /></>}
+      {shown && <><dl className="history-metrics" aria-live="polite"><div><dt>Wpłaty</dt><dd>{cash(shown.summary.contributions)}</dd></div><div><dt>{mode === 'simulation' ? (taxEnabled ? 'Symulowana wartość po podatku' : 'Symulowana wartość') : (taxEnabled ? 'Wpłaty + wynik po podatku' : 'Wpłaty + wynik')}</dt><dd>{cash(shown.summary.value)}</dd></div><div><dt>{taxEnabled ? 'Wynik po podatku' : mode === 'simulation' ? 'Symulowany wynik' : 'Wynik inwestycji'}</dt><dd>{cash(shown.summary.gain)}</dd></div></dl><HistoryPlot points={shown.points} simulated={mode === 'simulation'} taxed={taxEnabled} />{taxEnabled && <p className="valuation-note" role="status" aria-label="Podatek na wykresie">Szacunkowy podatek: {cash(shown.summary.tax)}. Wynik uwzględnia podaną stawkę.</p>}</>}
       {mode === 'history' && data && <>
         {!data.has_contributions && <p role="status" className="valuation-note">Zapisz rzeczywiste wpłaty na rachunki, aby pokazać obie linie. Zakupy instrumentów nie są automatycznie uznawane za wpłaty.</p>}
         {data.has_contributions && data.observed_points < 2 && <p role="status" className="valuation-note">Historia wycen jest zbierana od teraz przy otwarciu i odświeżeniu portfela. Pierwszy dostępny punkt jest zaznaczony; wcześniejszych wycen nie odtwarzamy z dzisiejszych cen. Uzupełnij wpłaty pokrywające zakupy, jeśli wartość pozostaje nieznana.</p>}
       </>}
       {mode === 'history' && fundingData && <Disclosure label="Wpłaty na rachunki"><Contributions data={fundingData} /></Disclosure>}
-      <Disclosure label="Jak czytać wykres"><p className="form-hint">Historia pokazuje zapisane wpłaty w PLN oraz wpłaty powiększone o wynik inwestycji brutto. Wynik korzysta z tych samych wycen i szacunkowych przeliczeń NBP co podsumowanie. Niewykorzystana część wpłat jest traktowana jako nieoprocentowana kwota w PLN; nie modelujemy tu kursu gotówki walutowej ani wypłat z rachunku. Kupony są uwzględniane tylko raz. Wycenę rachunku zapisujemy przy odświeżeniu, najnowszą danego dnia. Brakujące punkty nie stają się zerem ani historycznym kursem z dzisiejszej ceny.</p><p className="form-hint">Symulacja jest hipotetyczna i nie zmienia danych portfela. Stała roczna stopa jest przeliczana na równoważną stopę miesięczną; wpłaty miesięczne następują na koniec kolejnego miesięcznego okresu. Bez podatków, opłat i korekty o inflację. Nie jest to prognoza rzeczywistych notowań.</p>{shown && <div className="purchase-table-scroll"><table className="purchase-table"><caption>Punkty wykresu</caption><thead><tr><th>Data</th><th>Wpłaty (PLN)</th><th>{mode === 'simulation' ? 'Symulacja' : 'Wpłaty + wynik'} (PLN)</th></tr></thead><tbody>{shown.points.map((point) => <tr key={point.date}><td>{formatDate(point.date)}</td><td>{cash(point.contributions)}</td><td>{cash(point.value)}</td></tr>)}</tbody></table></div>}</Disclosure>
+      <Disclosure label="Jak czytać wykres"><p className="form-hint">Checkbox podatku zmienia wyłącznie prezentację wykresu i jego wyniku. Podatek to podana stawka razy dodatni wynik danego punktu, liczony w groszach; straty i wpłaty nie są opodatkowane. W symulacji kapitał rośnie brutto, a podatek jest szacowany przy zakończeniu inwestycji w danym punkcie — nie co miesiąc. Ta sama ręcznie podana stawka dotyczy całego wybranego zestawu rachunków. Nie stosujemy automatycznie zasad IKE/IKZE, rozliczenia strat ani podatku już pobranego. To szacunek, a nie rozliczenie podatkowe. Oryginalna historia i podsumowanie pozostają brutto.</p><p className="form-hint">Historia pokazuje zapisane wpłaty w PLN oraz wpłaty powiększone o wynik inwestycji brutto. Wynik korzysta z tych samych wycen i szacunkowych przeliczeń NBP co podsumowanie. Niewykorzystana część wpłat jest traktowana jako nieoprocentowana kwota w PLN; nie modelujemy tu kursu gotówki walutowej ani wypłat z rachunku. Kupony są uwzględniane tylko raz. Wycenę rachunku zapisujemy przy odświeżeniu, najnowszą danego dnia. Brakujące punkty nie stają się zerem ani historycznym kursem z dzisiejszej ceny.</p><p className="form-hint">Symulacja jest hipotetyczna i nie zmienia danych portfela. Stała roczna stopa jest przeliczana na równoważną stopę miesięczną; wpłaty miesięczne następują na koniec kolejnego miesięcznego okresu. Opcjonalny podatek to szacunek przy zakończeniu inwestycji; bez opłat i korekty o inflację. Nie jest to prognoza rzeczywistych notowań.</p>{shown && <div className="purchase-table-scroll"><table className="purchase-table"><caption>Punkty wykresu</caption><thead><tr><th>Data</th><th>Wpłaty (PLN)</th><th>{mode === 'simulation' ? 'Symulacja' : 'Wpłaty + wynik'} (PLN)</th>{taxEnabled && <th>Podatek (PLN)</th>}</tr></thead><tbody>{shown.points.map((point) => <tr key={point.date}><td>{formatDate(point.date)}</td><td>{cash(point.contributions)}</td><td>{cash(point.value)}</td>{taxEnabled && <td>{cash(point.tax)}</td>}</tr>)}</tbody></table></div>}</Disclosure>
     </section>}
   </div>
 }

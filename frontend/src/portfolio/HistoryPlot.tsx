@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDate, formatDecimal } from '../shared/api'
 
-export type HistoryPoint = { date: string; contributions: string; value: string | null; gain: string | null }
+export type HistoryPoint = { date: string; contributions: string; value: string | null; gain: string | null; tax?: string | null; gross_value?: string | null; gross_gain?: string | null }
 const cash = (value: string | null) => value == null ? '—' : formatDecimal(value, 2) + ' PLN'
 
-export default function HistoryPlot({ points, simulated }: { points: HistoryPoint[]; simulated: boolean }) {
+export default function HistoryPlot({ points, simulated, taxed = false }: { points: HistoryPoint[]; simulated: boolean; taxed?: boolean }) {
   const container = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(650)
   const [hover, setHover] = useState<number | null>(null)
@@ -36,7 +36,7 @@ export default function HistoryPlot({ points, simulated }: { points: HistoryPoin
   const selected = points[index]
   const tickIndices = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])].filter((index) => index >= 0)
   return <div ref={container} className="history-plot">
-    <div className="history-legend"><span><i className="history-line-deposits" />Wpłaty</span><span><i className={simulated ? 'history-line-value simulated' : 'history-line-value'} />{simulated ? 'Symulowana wartość' : 'Wpłaty + wynik'}</span></div>
+    <div className="history-legend"><span><i className="history-line-deposits" />Wpłaty</span><span><i className={simulated ? 'history-line-value simulated' : 'history-line-value'} />{simulated ? (taxed ? 'Symulacja po podatku' : 'Symulowana wartość') : (taxed ? 'Wpłaty + wynik po podatku' : 'Wpłaty + wynik')}</span></div>
     <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={simulated ? 'Symulacja wpłat i wartości portfela' : 'Historia wpłat i wyniku portfela'} onPointerLeave={() => setHover(null)} onPointerMove={(event) => {
       const box = event.currentTarget.getBoundingClientRect()
       const at = (event.clientX - box.left) / box.width * width
@@ -54,6 +54,6 @@ export default function HistoryPlot({ points, simulated }: { points: HistoryPoin
       {points.map((point, i) => point.value == null ? null : <circle key={point.date} cx={x(i)} cy={y(point.value)} r={points.length < 5 ? 4 : 2} className="history-value-dot" />)}
       {selected && hover != null && <g><line x1={x(index)} x2={x(index)} y1={top} y2={bottom} className="history-guide" /><circle cx={x(index)} cy={y(selected.contributions)} r="4" className="history-deposits-dot" />{selected.value != null && <circle cx={x(index)} cy={y(selected.value)} r="4" className="history-value-dot" />}</g>}
     </svg>
-    {selected && <div className="history-point"><span>{formatDate(selected.date)}</span><span>Wpłaty: {cash(selected.contributions)}</span><span>{simulated ? 'Symulacja' : 'Wpłaty + wynik'}: {cash(selected.value)}</span></div>}
+    {selected && <div className="history-point"><span>{formatDate(selected.date)}</span><span>Wpłaty: {cash(selected.contributions)}</span><span>{simulated ? (taxed ? 'Symulacja po podatku' : 'Symulacja') : (taxed ? 'Wpłaty + wynik po podatku' : 'Wpłaty + wynik')}: {cash(selected.value)}</span></div>}
   </div>
 }
