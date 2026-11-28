@@ -4,6 +4,9 @@ from uuid import uuid4
 
 from app.application import portfolio, portfolio_history
 from app.domain.portfolio_history import Observation, history
+from app.infrastructure import nbp
+from app.infrastructure.catalog import IUSQ_LISTING_ID
+from tests.test_bonds import payload
 from tests.test_portfolio import account, buy
 
 
@@ -103,3 +106,28 @@ def test_existing_portfolio_matches_chart_without_manually_entering_deposits(led
     assert result["summary"]["gain_percent"] == totals["gain_percent"] == "6.68"
     assert result["contributions"] == []
     assert client.get("/api/portfolio/history?scope=IKE").json()["summary"]["value"] == "0.00"
+
+
+def test_mixed_eur_etf_and_pln_bond_use_the_same_cost_and_value_as_dashboard(ledger, monkeypatch):
+    client, _, _, own = ledger
+    day = date(2026, 11, 28)
+    monkeypatch.setattr(portfolio, "business_today", lambda: day)
+    monkeypatch.setattr(portfolio_history, "business_today", lambda: day)
+    monkeypatch.setattr(
+        nbp, "lookup", lambda currency, when: nbp.FxQuote(currency, when, when, D("4"), "TEST")
+    )
+    buy(client, own, IUSQ_LISTING_ID, "EUR", "10", "100")
+    bond = client.post(
+        "/api/bond-accounts", json=dict(name="Mixed history", kind="STANDARD")
+    ).json()
+    assert client.post(f"/api/accounts/{bond['id']}/bonds", json=payload()).status_code == 201
+    assert client.post("/api/portfolio/fx/refresh").json()["failed"] == 0
+    totals = client.get("/api/portfolio").json()["totals"]
+    result = client.get("/api/portfolio/history").json()
+    assert result["capital_basis"] == "cost"
+    assert result["summary"]["value"] == totals["value"] == "5002.20"
+    assert result["summary"]["capital"] == totals["cost"] == "4999.00"
+    assert result["summary"]["gain_percent"] == totals["gain_percent"]
+    trade = next(row for row in result["points"] if row["date"] == "2026-11-10")
+    assert trade["capital"] == "4999.00"
+    assert trade["value"] is None

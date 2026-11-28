@@ -34,9 +34,7 @@ def chart_point(
                 else Decimal(0)
             )
         performance_gain = (
-            max(raw_gain - tax, Decimal(0))
-            if raw_gain is not None and raw_gain >= 0
-            else raw_gain
+            max(raw_gain - tax, Decimal(0)) if raw_gain is not None and raw_gain >= 0 else raw_gain
         )
         return dict(
             date=day.isoformat(),
