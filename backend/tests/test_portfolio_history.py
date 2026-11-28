@@ -72,11 +72,17 @@ def test_actual_history_uses_contributions_not_purchase_cost_and_preserves_gaps(
     assert points[2]["value"] is None
 
 
-def test_missing_or_insufficient_funding_does_not_invent_portfolio_wealth():
+def test_missing_funding_uses_cost_without_inventing_deposits():
     day = date(2026, 1, 1)
     row = Observation("a", day, D("100"), D("110"), D("0"))
-    assert history({"a": day}, [], [row], day, day)["summary"]["value"] is None
-    assert history({"a": day}, [("a", day, D("50"))], [row], day, day)["summary"]["value"] is None
+    result = history({"a": day}, [], [row], day, day)
+    assert result["capital_basis"] == "cost"
+    assert result["summary"]["contributions"] == "0.00"
+    assert result["summary"]["capital"] == "100.00"
+    assert result["summary"]["value"] == "110.00"
+    partial = history({"a": day}, [("a", day, D("50"))], [row], day, day)
+    assert partial["capital_basis"] == "cost"
+    assert partial["summary"]["value"] == "110.00"
 
 
 def freeze(monkeypatch, day):

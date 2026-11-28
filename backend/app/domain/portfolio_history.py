@@ -13,9 +13,12 @@ def validate_tax(rate: Decimal):
         raise ValueError("Stawka podatku musi mieścić się w zakresie od 0% do 100%.")
 
 
-def chart_point(day, contributions, value, *, tax_enabled=False, tax_rate=Decimal("19")):
+def chart_point(day, contributions, value, *, tax_enabled=False, tax_rate=Decimal("19"), investment_gain=None):
     with localcontext(prec=80):
-        gain = Decimal(money(value - contributions)) if value is not None else None
+        gain = (
+            Decimal(money(investment_gain if investment_gain is not None else value - contributions))
+            if value is not None else None
+        )
         gross_value = Decimal(money(value)) if value is not None else None
         tax = None
         if gain is not None:
@@ -29,11 +32,14 @@ def chart_point(day, contributions, value, *, tax_enabled=False, tax_rate=Decima
         return dict(
             date=day.isoformat(),
             contributions=money(contributions),
+            capital=money(contributions),
             gross_value=money(gross_value),
             gross_gain=money(gain),
             tax=money(tax),
             value=money(gross_value - tax) if gross_value is not None else None,
             gain=money(gain - tax) if gain is not None else None,
+            gain_percent=money((gain - tax) / contributions * 100)
+            if gain is not None and contributions > 0 else None,
         )
 
 
@@ -108,6 +114,13 @@ class Observation:
     income: Decimal | None
 
 
+def acquisition_cost(quantity, price, commission, rate):
+    if rate is None:
+        return None
+    with localcontext(prec=80):
+        return (quantity * price + commission) * rate
+
+
 def history(
     starts: dict[str, date],
     flows: list[tuple[str, date, Decimal]],
@@ -117,19 +130,33 @@ def history(
     *,
     tax_enabled=False,
     tax_rate=Decimal("19"),
+    acquisitions=None,
 ):
     """No interpolation, invented past quotes, or purchases masquerading as deposits."""
     validate_tax(tax_rate)
     indexed = {(row.account_id, row.day): row for row in observations}
+    acquisitions = acquisitions or []
     dates = sorted(
         {start, end}
         | {row.day for row in observations if start <= row.day <= end}
         | {day for _, day, _ in flows if start <= day <= end}
+        | {day for _, day, _ in acquisitions if start <= day <= end}
     )
     points = []
     ordered = sorted(flows, key=lambda row: row[1])
     at = 0
     funded = dict.fromkeys(starts, Decimal(0))
+    # Missing/incomplete deposits must never suppress already valued assets.
+    basis = "contributions" if flows else "cost"
+    for account in starts:
+        row = indexed.get((account, end))
+        cash = sum((amount for key, when, amount in flows if key == account and when <= end), Decimal(0))
+        if row and row.cost is not None and (row.income is None or cash + row.income < row.cost):
+            basis = "cost"
+    trades = sorted(acquisitions, key=lambda row: row[1])
+    trade_at = 0
+    known_costs = dict.fromkeys(starts, Decimal(0))
+    unknown_costs = set()
     with localcontext(prec=80):
         for day in dates:
             while at < len(ordered) and ordered[at][1] <= day:
@@ -137,7 +164,16 @@ def history(
                 funded[account] += amount
                 at += 1
             contributions = sum(funded.values(), Decimal(0))
+            while trade_at < len(trades) and trades[trade_at][1] <= day:
+                account, _, amount = trades[trade_at]
+                if amount is None:
+                    unknown_costs.add(account)
+                else:
+                    known_costs[account] += amount
+                trade_at += 1
             gains = []
+            values = []
+            costs = []
             missing = False
             for key, begins in starts.items():
                 if day < begins:
@@ -146,28 +182,33 @@ def history(
                 if row is None or any(value is None for value in (row.cost, row.value, row.income)):
                     missing = True
                     continue
-                if funded[key] + row.income < row.cost:
-                    missing = True
-                    continue
                 gains.append(row.value + row.income - row.cost)
+                values.append(row.value)
+                costs.append(row.cost)
             gain = None if missing else sum(gains, Decimal(0))
-            # Empty funding history cannot establish the investor's starting capital.
-            value = contributions + gain if flows and gain is not None else None
-            points.append(
-                chart_point(
-                    day,
-                    contributions,
-                    value,
-                    tax_enabled=tax_enabled,
-                    tax_rate=tax_rate,
-                )
+            recorded_cost = None if missing else sum(costs, Decimal(0))
+            capital = contributions if basis == "contributions" else (
+                recorded_cost if recorded_cost is not None else
+                sum(known_costs.values(), Decimal(0)) if acquisitions and not unknown_costs else None
             )
+            value = None if missing else (
+                contributions + gain if basis == "contributions" else sum(values, Decimal(0))
+            )
+            point = chart_point(
+                day, capital if capital is not None else Decimal(0), value,
+                tax_enabled=tax_enabled, tax_rate=tax_rate, investment_gain=gain,
+            )
+            point["contributions"] = money(contributions)
+            point["capital"] = money(capital)
+            point["gain_percent"] = money(Decimal(point["gain"]) / recorded_cost * 100) if point["gain"] is not None and recorded_cost else None
+            points.append(point)
     return dict(
         mode="history",
         points=points,
         summary=points[-1],
         has_contributions=bool(flows),
-        observed_points=sum(point["value"] is not None for point in points),
+        capital_basis=basis,
+        observed_points=sum(point["value"] is not None and point["date"] in {row.day.isoformat() for row in observations} for point in points),
         tax_enabled=tax_enabled,
         tax_rate=format(tax_rate, "f"),
     )

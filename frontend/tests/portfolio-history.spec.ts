@@ -53,7 +53,7 @@ test('actual deposits survive reload, count once, respect filters, and can be ca
   await portfolio.getByLabel('Portfel', { exact: true }).selectOption(group.id)
   await portfolio.getByRole('button', { name: 'Pokaż wykres', exact: true }).click()
   const chart = portfolio.getByRole('region', { name: 'Wykres portfela', exact: true })
-  await expect(chart.getByText('Zapisz rzeczywiste wpłaty na rachunki', { exact: false })).toBeVisible()
+  await expect(chart.getByRole('status', { name: 'Podstawa wykresu' })).toContainText('koszt zakupów')
   await chart.getByRole('button', { name: 'Wpłaty na rachunki', exact: true }).click()
   const form = chart.getByRole('form', { name: 'Dodaj wpłatę', exact: true })
   await form.getByLabel('Data wpłaty', { exact: true }).fill('2026-11-01')

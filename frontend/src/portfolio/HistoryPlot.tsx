@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDate, formatDecimal } from '../shared/api'
 
-export type HistoryPoint = { date: string; contributions: string; value: string | null; gain: string | null; tax?: string | null; gross_value?: string | null; gross_gain?: string | null }
+export type HistoryPoint = { capital?: string | null; gain_percent?: string | null; date: string; contributions: string; value: string | null; gain: string | null; tax?: string | null; gross_value?: string | null; gross_gain?: string | null }
 const cash = (value: string | null) => value == null ? '—' : formatDecimal(value, 2) + ' PLN'
 
-export default function HistoryPlot({ points, simulated, taxed = false }: { points: HistoryPoint[]; simulated: boolean; taxed?: boolean }) {
+export default function HistoryPlot({ points, simulated, taxed = false, capitalLabel = 'Wpłaty', valueLabel }: { points: HistoryPoint[]; simulated: boolean; taxed?: boolean; capitalLabel?: string; valueLabel?: string }) {
   const container = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(650)
   const [hover, setHover] = useState<number | null>(null)
@@ -18,13 +18,14 @@ export default function HistoryPlot({ points, simulated, taxed = false }: { poin
   const left = 64, right = width - 16, top = 25, bottom = 265, height = 315
   const times = points.map((point) => Date.parse(point.date))
   const first = times[0] ?? 0, last = times[times.length - 1] ?? first
-  const ceiling = Math.max(1, ...points.flatMap((point) => [Number(point.contributions), Number(point.gross_value ?? point.value ?? '0')])) * 1.08
+  const capital = (point: HistoryPoint) => point.capital !== undefined ? point.capital : point.contributions
+  const ceiling = Math.max(1, ...points.flatMap((point) => [Number(capital(point) ?? '0'), Number(point.gross_value ?? point.value ?? '0')])) * 1.08
   const x = (index: number) => left + (times[index] - first) / Math.max(1, last - first) * (right - left)
   const y = (value: string) => bottom - Number(value) / ceiling * (bottom - top)
   const path = (key: 'contributions' | 'value') => {
     let active = false
     return points.map((point, index) => {
-      const value = point[key]
+      const value = key === 'contributions' ? capital(point) : point.value
       if (value == null) { active = false; return '' }
       const command = active ? (key === 'contributions' ? 'H' : 'L') : 'M'
       active = true
@@ -36,7 +37,7 @@ export default function HistoryPlot({ points, simulated, taxed = false }: { poin
   const selected = points[index]
   const tickIndices = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])].filter((index) => index >= 0)
   return <div ref={container} className="history-plot">
-    <div className="history-legend"><span><i className="history-line-deposits" />Wpłaty</span><span><i className={simulated ? 'history-line-value simulated' : 'history-line-value'} />{simulated ? (taxed ? 'Symulacja po podatku' : 'Symulowana wartość') : (taxed ? 'Wpłaty + wynik po podatku' : 'Wpłaty + wynik')}</span></div>
+    <div className="history-legend"><span><i className="history-line-deposits" />{capitalLabel}</span><span><i className={simulated ? 'history-line-value simulated' : 'history-line-value'} />{valueLabel ?? (simulated ? (taxed ? 'Symulacja po podatku' : 'Symulowana wartość') : (taxed ? 'Wpłaty + wynik po podatku' : 'Wpłaty + wynik'))}</span></div>
     <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={simulated ? 'Symulacja wpłat i wartości portfela' : 'Historia wpłat i wyniku portfela'} onPointerLeave={() => setHover(null)} onPointerMove={(event) => {
       const box = event.currentTarget.getBoundingClientRect()
       const at = (event.clientX - box.left) / box.width * width
@@ -52,8 +53,8 @@ export default function HistoryPlot({ points, simulated, taxed = false }: { poin
       <path d={path('contributions')} className="history-deposits-path" />
       <path d={path('value')} className={simulated ? 'history-value-path simulated' : 'history-value-path'} />
       {points.map((point, i) => point.value == null ? null : <circle key={point.date} cx={x(i)} cy={y(point.value)} r={points.length < 5 ? 4 : 2} className="history-value-dot" />)}
-      {selected && hover != null && <g><line x1={x(index)} x2={x(index)} y1={top} y2={bottom} className="history-guide" /><circle cx={x(index)} cy={y(selected.contributions)} r="4" className="history-deposits-dot" />{selected.value != null && <circle cx={x(index)} cy={y(selected.value)} r="4" className="history-value-dot" />}</g>}
+      {selected && hover != null && <g><line x1={x(index)} x2={x(index)} y1={top} y2={bottom} className="history-guide" /><>{capital(selected) != null && <circle cx={x(index)} cy={y(capital(selected)!)} r="4" className="history-deposits-dot" />}</>{selected.value != null && <circle cx={x(index)} cy={y(selected.value)} r="4" className="history-value-dot" />}</g>}
     </svg>
-    {selected && <div className="history-point"><span>{formatDate(selected.date)}</span><span>Wpłaty: {cash(selected.contributions)}</span><span>{simulated ? (taxed ? 'Symulacja po podatku' : 'Symulacja') : (taxed ? 'Wpłaty + wynik po podatku' : 'Wpłaty + wynik')}: {cash(selected.value)}</span></div>}
+    {selected && <div className="history-point"><span>{formatDate(selected.date)}</span><span>{capitalLabel}: {cash(capital(selected))}</span><span>{valueLabel ?? (simulated ? (taxed ? 'Symulacja po podatku' : 'Symulacja') : (taxed ? 'Wpłaty + wynik po podatku' : 'Wpłaty + wynik'))}: {cash(selected.value)}</span></div>}
   </div>
 }
