@@ -78,3 +78,7 @@ Czysty modul domenowy liczy TOS/COI/EDO od nominalu, zgodnie z listami emisyjnym
 ## ADR-032 - Zarobione odsetki niezależne od wypłat
 
 earned_interest to osobna informacja w pozycji, sumie portfela i podziale na klasy. Obejmuje kapitał odsetkowy pozostający w obligacjach i kupony, z wyłączeniem nominału i rabatu zakupowego. Zysk nadal wynika z wartości i paid_income; prezentacja earned_interest nie zmienia sum aktywów, wyniku ani wykresu. Brakujące kwoty pozostają null, a API podaje known_earned_interest jako jawnie częściową sumę. Ręczna wycena poniżej nominału nie pozwala ustalić zarobionych odsetek bez dodatkowych danych. Bez zmiany schematu i historii finansowej.
+
+## ADR-033 - Szczegóły na żądanie
+
+Rozdzielamy podstawowe kwoty od opisów pomocniczych przy użyciu wspólnego komponentu Disclosure. Każdy przycisk ma własny stan, aria-expanded, aria-controls i stabilny identyfikator useId. Treść jest domyślnie ukryta atrybutem hidden. Wyniki odświeżeń są oznaczane jako ostrzeżenia na podstawie odpowiedzi API; błędy pozostają na zewnątrz zwiniętej sekcji. Nie klasyfikujemy błędów na podstawie przeszukiwania tekstu komunikatu. Bez zmian reguł finansowych, API i migracji.
