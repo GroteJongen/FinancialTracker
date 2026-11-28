@@ -103,6 +103,8 @@ def cached_rates(session: Session, keys):
 
 
 def get_portfolio(session: Session, owner_id: UUID, scope="ALL", portfolio_id=None):
+    from app.application.portfolio_history import record_observations
+
     today = business_today()
     with session.begin(), localcontext(prec=80):
         accounts, securities, bonds = records(
@@ -149,6 +151,7 @@ def get_portfolio(session: Session, owner_id: UUID, scope="ALL", portfolio_id=No
             )
         }
         items, holdings = [], []
+        account_holdings = {key: [] for key in accounts}
 
         def add(
             account_id,
@@ -176,7 +179,9 @@ def get_portfolio(session: Session, owner_id: UUID, scope="ALL", portfolio_id=No
                 if native_value is not None and paid is not None
                 else None
             )
-            holdings.append(Holding(asset_class, cost_pln, value_pln, paid, earned))
+            holding = Holding(asset_class, cost_pln, value_pln, paid, earned)
+            holdings.append(holding)
+            account_holdings[account_id].append(holding)
             items.append(
                 dict(
                     account_id=str(account_id),
@@ -311,6 +316,7 @@ def get_portfolio(session: Session, owner_id: UUID, scope="ALL", portfolio_id=No
                 bond_nominal_value=money(Decimal("100") * purchase.quantity),
                 bond_terms_source=terms_source,
             )
+        record_observations(session, account_holdings, today)
         missing = sorted(fx_keys(securities) - rates.keys())
         return dict(
             scope=scope,

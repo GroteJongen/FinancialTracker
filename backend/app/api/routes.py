@@ -10,6 +10,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.application.accounts import list_accounts
+from app.application.history_contracts import ContributionCreate, ContributionCancel, SimulationInput
+from app.application.portfolio_history import create_contribution, cancel_contribution, get_history
+from app.domain.portfolio_history import simulate
+from app.domain.purchases import business_today
+from app.application.purchases import PurchaseError
 from app.application.bond_contracts import (
     BondAccountCreate,
     BondCorrection,
@@ -356,3 +361,28 @@ def bond_audit(
     return get_bond_audit(
         session, request.app.state.settings.local_owner_id, account_id, purchase_id
     )
+
+
+@router.get("/portfolio/history")
+def portfolio_history(request: Request, scope: PortfolioScope = "ALL", portfolio_id: UUID | None = None, years: Literal[1, 3, 5] = 3, session: Session = Depends(get_session)):
+    return get_history(session, request.app.state.settings.local_owner_id, scope, portfolio_id, years)
+
+
+@router.post("/accounts/{account_id}/contributions", status_code=201)
+def contribution(account_id: UUID, data: ContributionCreate, request: Request, response: Response, session: Session = Depends(get_session)):
+    result, created = create_contribution(session, request.app.state.settings.local_owner_id, account_id, data)
+    response.status_code = 201 if created else 200
+    return result
+
+
+@router.post("/accounts/{account_id}/contributions/{contribution_id}/cancel")
+def cancel_funding(account_id: UUID, contribution_id: UUID, data: ContributionCancel, request: Request, session: Session = Depends(get_session)):
+    return cancel_contribution(session, request.app.state.settings.local_owner_id, account_id, contribution_id, data.reason)
+
+
+@router.post("/portfolio/simulation")
+def portfolio_simulation(data: SimulationInput):
+    try:
+        return simulate(data.initial, data.monthly, data.annual_rate, data.years, business_today())
+    except ValueError as failure:
+        raise PurchaseError(str(failure), 422) from failure
