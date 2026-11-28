@@ -143,4 +143,4 @@ Status: Ukonczone - 267 testow backendu i 45 przegladarkowych zaliczone w CI. Ch
 
 ## FT-026 - Wykres zgodny z istniejącym portfelem
 
-Status: Weryfikacja w CI. Brak ręcznych wpłat nie blokuje wyceny. Gdy rejestr jest niepełny, pierwsza linia jest jawnie Kosztem zakupów, druga Wartością aktywów zgodną z podsumowaniem. Procent wyniku pochodzi z tych samych wartości i kosztu, także z kuponami. Koszt dawnych zakupów wynika z zapisanych transakcji i kursów NBP; brakujących wycen nie odtwarzamy. Żadne wpłaty nie są dopisywane do bazy.
+Status: Ukonczone - 273 testy backendu i 46 przegladarkowych zaliczone w CI. Brak ręcznych wpłat nie blokuje wyceny. Gdy rejestr jest niepełny, pierwsza linia jest jawnie Kosztem zakupów, druga Wartością aktywów zgodną z podsumowaniem. Procent wyniku pochodzi z tych samych wartości i kosztu, także z kuponami. Koszt dawnych zakupów wynika z zapisanych transakcji i kursów NBP; brakujących wycen nie odtwarzamy. Żadne wpłaty nie są dopisywane do bazy.

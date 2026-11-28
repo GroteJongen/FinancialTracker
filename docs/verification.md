@@ -196,3 +196,11 @@ CI https://github.com/GroteJongen/FinancialTracker/actions/runs/46185954198 (435
 Testy domeny obejmuja 0%, 12,5%, 19% i 100%, opodatkowanie tylko dodatniego wyniku, brak podatku od wplat i strat, zaokraglenie do groszy, brak pozornej straty przy 100%, brak danych, brak miesiecznego pobierania podatku z kapitalizowanego kapitalu oraz odrzucenie stawki ujemnej, powyzej 100%, NaN i Infinity. API obu trybow potwierdza wynik 1121,50 dla 1000 kapitalu i 150 zysku przy 19%, zachowanie historii brutto i niezmieniona obserwacje w bazie.
 
 Playwright sprawdza checkbox domyslnie wylaczony, edycje stawki z przecinkiem, kwote podatku, korekte tylko drugiej linii i wyniku, odrzucenie 101%, powrot do brutto po odznaczeniu, brak podatku od straty, tryby Historia/Symulacja i mobilny uklad. Stawka jest recznym szacunkiem przy zakonczeniu inwestycji, bez automatycznego rozliczania IKE/IKZE ani podatku juz pobranego. Dane syntetyczne CI, bez zmian rzeczywistych portfeli.
+
+## FT-026 - Zgodnosc wykresu z portfelem, 2026-11-28
+
+CI https://github.com/GroteJongen/FinancialTracker/actions/runs/46188163668 (9d8d8f41): 273 testy backendu i 46 Playwright, Ruff/format, TypeScript/ESLint/build, Alembic i pelny Compose/restart/gotowe obrazy zaliczone. Standardowe kontrole bez formatowania kodu w workflow. Bez migracji i bez operacji na rzeczywistym portfelu.
+
+Regresja API i przegladarki odtwarza syntetyczny przypadek kosztu 43894 PLN, wartosci 46825 PLN i wyniku 6,68% bez ani jednego wpisu wplat. Kwota, wynik i procent wykresu odpowiadaja podsumowaniu. Pierwsza linia jest jawnie Kosztem zakupow; endpoint nadal zwraca contributions=0 i nie tworzy zadnych przelewow. Test obejmuje rowniez filtr IKE i szacunek podatku z powrotem do brutto.
+
+Dodatkowo sprawdzono portfel mieszany ETF EUR + TOS PLN z atrapami NBP, historyczny koszt z transakcji, brak dawnych wycen, brak FX, czesciowe finansowanie, kupony w wyniku bez podbijania wartosci aktywow oraz wynik procentowy liczony przed zaokragleniem pieniedzy do groszy. Licznik dostepnych wycen nie uwzglednia sztucznych poczatkowych zer sprzed pierwszego zakupu. Po uzupelnieniu pelnych wplat zachowany jest dotychczasowy tryb wplat i wyniku.
