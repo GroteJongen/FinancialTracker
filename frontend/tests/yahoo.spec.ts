@@ -32,6 +32,7 @@ test('Yahoo fetch on load and reload updates dashboard and displays both timesta
   await expect(row).toContainText('Notowanie:')
   await expect(row).toContainText('Pobrano:')
   await page.reload()
+  await portfolio.getByRole('button', { name: 'Informacje o wycenie', exact: true }).click()
   await expect(portfolio.getByRole('status', { name: 'Stan Yahoo' })).toContainText('sprawdzono')
   expect(calls).toBeGreaterThanOrEqual(2)
   await portfolio.getByRole('button', { name: 'Odśwież podsumowanie', exact: true }).click()

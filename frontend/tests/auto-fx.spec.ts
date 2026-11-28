@@ -17,6 +17,7 @@ for (const cached of [false, true]) {
     })
     await page.goto('/')
     const section = page.getByRole('region', { name: 'Mój portfel', exact: true })
+    await section.getByRole('button', { name: 'Informacje o wycenie', exact: true }).click()
     await expect(section.getByRole('status', { name: 'Kursy NBP' })).toContainText('odświeżono ' + (cached ? 1 : 2))
     const card = section.locator('.portfolio-cards > div').filter({ has: page.getByText('Wartość aktywów', { exact: true }) }).locator('dd')
     await expect(card).toHaveText('5\u00a0500,00 PLN')

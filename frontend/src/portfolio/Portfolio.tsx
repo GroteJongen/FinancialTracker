@@ -4,6 +4,7 @@ import { refreshFxRates } from './fx'
 import { refreshBondData } from './bonds'
 import YahooMapping from './YahooMapping'
 import PortfolioPicker from './PortfolioPicker'
+import Disclosure from './Disclosure'
 import type { Account } from '../shared/api'
 import type { FormEvent } from 'react'
 import { formatDate, formatDecimal, request, todayWarsaw } from '../shared/api'
@@ -37,16 +38,17 @@ export default function Portfolio({ accounts = [], onOpenAsset }: { accounts?: A
   const [message, setMessage] = useState('')
   const [marketMessage, setMarketMessage] = useState('')
   const [marketBusy, setMarketBusy] = useState(false)
+  const [marketProblem, setMarketProblem] = useState(false)
   const marketLock = useRef(false)
   const [basis, setBasis] = useState<'value' | 'cost'>('value')
   const [busy, setBusy] = useState(false)
   const bondTried = useRef(new Set<string>())
   const bondRun = useRef(0)
-  const [bondState, setBondState] = useState<{ query: string; text: string; busy: boolean } | null>(null)
+  const [bondState, setBondState] = useState<{ query: string; text: string; busy: boolean; warning?: boolean } | null>(null)
   const fxTried = useRef(new Set<string>())
   const fxStarted = useRef(new Set<string>())
   const fxRun = useRef(0)
-  const [fxState, setFxState] = useState<{ query: string; busy: boolean; text: string } | null>(null)
+  const [fxState, setFxState] = useState<{ query: string; busy: boolean; text: string; warning?: boolean } | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const key = scope + '/' + portfolioId + '/' + version
   const query = 'scope=' + scope + (portfolioId ? '&portfolio_id=' + portfolioId : '')
@@ -71,15 +73,17 @@ export default function Portfolio({ accounts = [], onOpenAsset }: { accounts?: A
     marketLock.current = true; setMarketBusy(true); setMarketMessage('Pobieranie kursów Yahoo Finance...')
     try {
       const result = await refreshMarket()
+      setMarketProblem(!!result.failed)
       setMarketMessage('Yahoo Finance: odświeżono ' + result.updated + ' notowań.' + (result.failed ? ' Nie pobrano ' + result.failed + '; zachowano ostatnie poprawne ceny.' : ' Zapytania najwyżej raz na 5 minut dla każdego notowania.'))
-    } catch { setMarketMessage('Nie udało się odświeżyć Yahoo. Zachowano poprzednie ceny; możesz wpisać cenę ręcznie.') }
+    } catch { setMarketProblem(true); setMarketMessage('Nie udało się odświeżyć Yahoo. Zachowano poprzednie ceny; możesz wpisać cenę ręcznie.') }
     finally { marketLock.current = false; setMarketBusy(false) }
   }
   useEffect(() => {
     let active = true
     void refreshMarket().then((result) => {
+      if (active) setMarketProblem(!!result.failed)
       if (active) setMarketMessage(result.failed ? 'Yahoo: nie pobrano ' + result.failed + ' notowań. Zachowano poprzednie ceny.' : 'Yahoo Finance: sprawdzono dostępne kursy. Zapytania najwyżej raz na 5 minut.')
-    }).catch(() => { if (active) setMarketMessage('Yahoo jest niedostępne. Zachowano poprzednie ceny.') })
+    }).catch(() => { if (active) setMarketProblem(true); if (active) setMarketMessage('Yahoo jest niedostępne. Zachowano poprzednie ceny.') })
     return () => { active = false }
   }, [])
 
@@ -88,11 +92,11 @@ export default function Portfolio({ accounts = [], onOpenAsset }: { accounts?: A
     setFxState({ query, busy: true, text: 'Pobieranie kursów NBP do przeliczenia portfela na PLN…' })
     try {
       const result = await refreshFxRates(query, onlyMissing)
-      if (run === fxRun.current) setFxState({ query, busy: false,
+      if (run === fxRun.current) setFxState({ query, busy: false, warning: !!(result.failed || result.remaining),
         text: 'Kursy NBP: odświeżono ' + result.updated + '. Brakujących kursów: ' + result.remaining + '.' + (result.failed ? ' Część zapytań nie powiodła się; zachowano poprzednie dane. Wartości w walucie instrumentu pozostają widoczne.' : result.remaining ? ' Kliknij Pobierz kursy NBP, aby pobrać kolejną partię.' : ''),
       })
     } catch {
-      if (run === fxRun.current) setFxState({ query, busy: false, text: 'Nie udało się pobrać kursów NBP. Zachowano poprzednie dane; znane wartości pokazujemy w walucie instrumentu. Ponów przyciskiem Pobierz kursy NBP.' })
+      if (run === fxRun.current) setFxState({ query, busy: false, warning: true, text: 'Nie udało się pobrać kursów NBP. Zachowano poprzednie dane; znane wartości pokazujemy w walucie instrumentu. Ponów przyciskiem Pobierz kursy NBP.' })
     }
   }, [query])
   useEffect(() => {
@@ -109,11 +113,11 @@ export default function Portfolio({ accounts = [], onOpenAsset }: { accounts?: A
     setBondState({ query, text: 'Pobieranie warunków emisji i inflacji GUS…', busy: true })
     try {
       const result = await refreshBondData(query)
-      if (run === bondRun.current) setBondState({ query, busy: false, text: result.failed || result.remaining
+      if (run === bondRun.current) setBondState({ query, busy: false, warning: !!(result.failed || result.remaining), text: result.failed || result.remaining
         ? 'Nie udało się uzupełnić wszystkich danych obligacji. Zachowano dostępne dane; brakujące odsetki nie są zgadywane. Możesz ponowić pobranie.'
         : 'Dane obligacji uzupełnione. Wycena uwzględnia naliczone odsetki brutto.' })
     } catch {
-      if (run === bondRun.current) setBondState({ query, busy: false, text: 'Nie udało się pobrać danych obligacji. Zachowano poprzednie dane.' })
+      if (run === bondRun.current) setBondState({ query, busy: false, warning: true, text: 'Nie udało się pobrać danych obligacji. Zachowano poprzednie dane.' })
     }
   }, [query])
   useEffect(() => {
@@ -147,20 +151,30 @@ export default function Portfolio({ accounts = [], onOpenAsset }: { accounts?: A
     {!data && !error && <p role="status">Pobieranie podsumowania portfela…</p>}
     {error && <p role="alert" className="portfolio-warning">{error}</p>}
     {message && <p role="status" aria-label="Informacja portfela" className="valuation-note">{message}</p>}
-    {currentFx && <p role="status" aria-label="Kursy NBP" className="valuation-note">{currentFx.text}</p>}
-    {data?.positions.some((item) => item.asset_class === 'BOND') && <div className="portfolio-actions"><p className="valuation-note">Obligacje w PLN nie wymagają kursu NBP. Wartość naliczamy z oprocentowania; inflacja i marża dotyczą COI/EDO.</p><button type="button" className="secondary-button" disabled={busy || !!currentBonds?.busy} onClick={() => { void fetchBonds() }}>Odśwież dane obligacji</button></div>}
-    {currentBonds && <p role="status" aria-label="Dane obligacji" className="valuation-note">{currentBonds.text}</p>}
-    {marketMessage && <p role="status" aria-label="Stan Yahoo" className="valuation-note">{marketMessage}</p>}
-    <p className="form-hint">Yahoo Finance: notowania mogą być opóźnione; Xetra około 15 minut. Czas notowania nie jest czasem pobrania. Nowsza cena ręczna ma pierwszeństwo do pojawienia się późniejszego notowania. Brakujące kursy NBP pobieramy automatycznie. Jedno odświeżenie obejmuje do 8 notowań; przy większym portfelu powtórz odświeżenie.</p>
+    {currentFx?.warning && <p role="status" aria-label="Kursy NBP" className="valuation-note">{currentFx.text}</p>}
+    {data?.positions.some((item) => item.asset_class === 'BOND') && <div className="portfolio-actions"><button type="button" className="secondary-button" disabled={busy || !!currentBonds?.busy} onClick={() => { void fetchBonds() }}>Odśwież dane obligacji</button></div>}
+    {currentBonds?.warning && <p role="status" aria-label="Dane obligacji" className="valuation-note">{currentBonds.text}</p>}
+    {marketMessage && marketProblem && <p role="status" aria-label="Stan Yahoo" className="valuation-note">{marketMessage}</p>}
+
 
     {data && !totals?.complete && <p className="portfolio-warning" role="status" aria-label="Kompletność portfela">
       Podsumowanie jest niepełne. Wartość pozycji z dostępną wyceną w PLN: {amount(totals?.known_value)}.
       Braki nie są traktowane jako zero.
       {data.missing_fx.length > 0 && <> Brakuje kursów NBP do walut obcych.</>}
       {data.positions.some((item) => item.reasons.includes('missing_bond_valuation')) && <> Brakuje oprocentowania, marży lub inflacji do naliczenia obligacji; nie jest to brak kursu NBP.</>}</p>}
+
+
+    {data && totals?.earned_interest == null && <p className="valuation-note" role="status" aria-label="Kompletność odsetek">Brakuje danych do pełnej sumy odsetek. Znane odsetki zarobione: {amount(totals?.known_earned_interest)}.</p>}
+    <Disclosure label="Informacje o wycenie">
+    {currentFx && !currentFx.warning && <p role="status" aria-label="Kursy NBP" className="valuation-note">{currentFx.text}</p>}
+    {currentBonds && !currentBonds.warning && <p role="status" aria-label="Dane obligacji" className="valuation-note">{currentBonds.text}</p>}
+    {marketMessage && !marketProblem && <p role="status" aria-label="Stan Yahoo" className="valuation-note">{marketMessage}</p>}
+      <p className="valuation-note">Obligacje w PLN nie wymagają kursu NBP. Wartość naliczamy z oprocentowania; inflacja i marża dotyczą COI/EDO.</p>
+    <p className="form-hint">Yahoo Finance: notowania mogą być opóźnione; Xetra około 15 minut. Czas notowania nie jest czasem pobrania. Nowsza cena ręczna ma pierwszeństwo do pojawienia się późniejszego notowania. Brakujące kursy NBP pobieramy automatycznie. Jedno odświeżenie obejmuje do 8 notowań; przy większym portfelu powtórz odświeżenie.</p>
     {data?.estimated_fx && <p className="valuation-note">Kwoty walutowe są przeliczane na PLN. Koszt historyczny jest szacunkiem po kursie NBP z dnia zakupu lub ostatniej wcześniejszej publikacji; bieżąca wartość korzysta z ostatniego dostępnego kursu dla dnia podsumowania.</p>}
     <p className="form-hint">Odsetki zarobione to suma odsetek narosłych w bieżącym okresie, skapitalizowanych i należnych kuponów od początku inwestycji, także dla TOS. Kwota jest już uwzględniona w łącznym wyniku — nie dodajemy jej ponownie. To wartość brutto, bez podatków i opłat za wcześniejszy wykup; nie oznacza wypłaty na rachunek. Rabat przy zakupie nie jest odsetkami.</p>
-    {data && totals?.earned_interest == null && <p className="valuation-note" role="status" aria-label="Kompletność odsetek">Brakuje danych do pełnej sumy odsetek. Znane odsetki zarobione: {amount(totals?.known_earned_interest)}.</p>}
+    <p className="form-hint">Wartość i wynik są w PLN, cena jednostki w walucie notowania. Do uzupełnienia kursów NBP pokazujemy znane kwoty i wynik w walucie instrumentu z oznaczeniem braku przeliczenia. Dla obligacji cena jednostki to naliczona lub ręcznie podana wartość partii podzielona przez liczbę sztuk. Przy nazwie widoczny jest rachunek; to samo aktywo na różnych rachunkach ma osobne wiersze.</p>
+    </Disclosure>
     {data?.position_count === 0 && <p className="empty-purchases">Brak zakupionych aktywów w wybranym filtrze.</p>}
     {data && data.positions.length > 0 && <div className="purchase-table-scroll"><table className="purchase-table portfolio-table">
       <caption className="sr-only">Wszystkie aktywa wybranego portfela</caption>
@@ -168,6 +182,11 @@ export default function Portfolio({ accounts = [], onOpenAsset }: { accounts?: A
       <tbody>{data.positions.map((item) => <tr key={item.account_id + '/' + (item.purchase_id ?? item.listing_id)}>
         <td>{formatDecimal(item.quantity)}</td>
         <td>{item.listing_id && onOpenAsset ? <button type="button" className="text-button portfolio-asset-name" onClick={() => onOpenAsset(item.listing_id!, item.account_id)}>{item.label}</button> : <strong>{item.label}</strong>}
+          {item.stale_price && <small>Cena starsza niż 4 dni</small>}
+          {item.yahoo?.failed && <small>Ostatnia próba Yahoo nieudana; poprzednia cena zachowana</small>}
+          {item.reasons.map((reason) => <small key={reason}>{reasons[reason]}</small>)}
+          {item.bond_missing_data && <small>{({ missing_bond_rate: 'Brak oprocentowania', missing_bond_margin: 'Brak marży emisji', missing_bond_inflation: 'Brak właściwego wskaźnika inflacji GUS' } as Record<string, string>)[item.bond_missing_data]}</small>}
+          <Disclosure label="Szczegóły" name={'Szczegóły aktywa: ' + item.label + ' — ' + item.account_name}>
           <small>{labels[item.asset_class]}{item.symbol ? ' · ' + item.symbol : ''}{item.mic ? ' · ' + item.mic : ''}</small>
           <small>{item.account_name} · {item.account_kind === 'STANDARD' ? 'Zwykły' : item.account_kind}</small>
           {item.average_cost && <small>Średni koszt jednostki: {formatDecimal(item.average_cost, 2)} {item.currency}</small>}
@@ -175,22 +194,20 @@ export default function Portfolio({ accounts = [], onOpenAsset }: { accounts?: A
           {item.price_source && <small>{item.price_source === 'YAHOO' ? 'Yahoo Finance' : 'Cena ręczna'}</small>}
           {item.quoted_at && <small>Notowanie: {quoteTime(item.quoted_at)}</small>}
           {item.price_source === 'YAHOO' && item.fetched_at && <small>Pobrano: {quoteTime(item.fetched_at)}</small>}
-          {item.stale_price && <small>Cena starsza niż 4 dni</small>}
-          {item.yahoo?.failed && <small>Ostatnia próba Yahoo nieudana; poprzednia cena zachowana</small>}
-          {item.reasons.map((reason) => <small key={reason}>{reasons[reason]}</small>)}
             {item.asset_class === 'BOND' && <small>Odsetki zarobione: {amount(item.earned_interest)}</small>}
           {item.bond_calculation === 'ACCRUED' && <small>Naliczone brutto · {item.bond_interest_mode === 'PAYOUT' ? 'wypłata co roku' : 'kapitalizacja co roku'}{item.bond_current_rate != null ? ' · ' + formatDecimal(item.bond_current_rate) + '%' : ''}</small>}
-          {item.bond_missing_data && <small>{({ missing_bond_rate: 'Brak oprocentowania', missing_bond_margin: 'Brak marży emisji', missing_bond_inflation: 'Brak właściwego wskaźnika inflacji GUS' } as Record<string, string>)[item.bond_missing_data]}</small>}
           {item.purchase_id && <button type="button" className="text-button" disabled={busy} onClick={() => setEditing(item.purchase_id!)}>Wycena obligacji</button>}
+            {item.currency !== 'PLN' && item.native_value !== null && <small>Wartość w walucie: {formatDecimal(item.native_value, 2)} {item.currency}</small>}
+          </Disclosure>
         </td>
         <td>{item.unit_price == null ? '—' : formatDecimal(item.unit_price, 2) + ' ' + item.currency}</td>
-        <td>{item.asset_class === 'BOND' && item.value_pln == null && item.bond_nominal_value != null ? <>{amount(item.bond_nominal_value)}<small>Sam nominał — bez brakujących odsetek; nie jest pełną wyceną</small></> : item.value_pln == null && item.native_value != null ? formatDecimal(item.native_value, 2) + ' ' + item.currency : amount(item.value_pln)}{item.currency !== 'PLN' && item.native_value !== null && item.value_pln !== null && <small>{formatDecimal(item.native_value, 2)} {item.currency}</small>}</td>
+        <td>{item.asset_class === 'BOND' && item.value_pln == null && item.bond_nominal_value != null ? <>{amount(item.bond_nominal_value)}<small>Sam nominał — bez brakujących odsetek; nie jest pełną wyceną</small></> : item.value_pln == null && item.native_value != null ? formatDecimal(item.native_value, 2) + ' ' + item.currency : amount(item.value_pln)}</td>
         <td className={(item.gain_pln ?? item.native_gain)?.startsWith('-') ? 'position-loss' : (item.gain_pln ?? item.native_gain) == null ? '' : 'position-gain'}>{item.gain_pln != null ? amount(item.gain_pln) : item.native_gain == null ? '—' : formatDecimal(item.native_gain, 2) + ' ' + item.currency}
           {item.gain_pln == null && item.native_gain != null && <small>Brak przeliczenia na PLN</small>}</td>
         <td className={(item.gain_percent ?? item.native_gain_percent)?.startsWith('-') ? 'position-loss' : (item.gain_percent ?? item.native_gain_percent) == null ? '' : 'position-gain'}>{(item.gain_percent ?? item.native_gain_percent) == null ? '—' : formatDecimal((item.gain_percent ?? item.native_gain_percent)!, 2) + '%'}
           {item.gain_percent == null && item.native_gain_percent != null && <small>Wynik w {item.currency}</small>}</td>
       </tr>)}</tbody></table></div>}
-    <p className="form-hint">Wartość i wynik są w PLN, cena jednostki w walucie notowania. Do uzupełnienia kursów NBP pokazujemy znane kwoty i wynik w walucie instrumentu z oznaczeniem braku przeliczenia. Dla obligacji cena jednostki to naliczona lub ręcznie podana wartość partii podzielona przez liczbę sztuk. Przy nazwie widoczny jest rachunek; to samo aktywo na różnych rachunkach ma osobne wiersze.</p>
+
     <div className="portfolio-chart-panel"><div>
       <h3>Struktura portfela</h3>
       <div className="portfolio-filters" role="group" aria-label="Podstawa wykresu">

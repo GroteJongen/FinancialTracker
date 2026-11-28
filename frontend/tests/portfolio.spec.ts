@@ -79,6 +79,7 @@ test('actual bond valuation and paid interest are shown without duplicate payout
   await page.locator('.operations-panel > summary').click()
   const row = portfolio(page).getByRole('row').filter({ hasText: account.name })
   await expect(row).toContainText('Uzupełnij wycenę obligacji')
+  await row.getByRole('button', { name: /^Szczegóły aktywa:/ }).click()
   await row.getByRole('button', { name: 'Wycena obligacji', exact: true }).click()
   const form = portfolio(page).getByRole('form', { name: 'Wycena partii obligacji' })
   await form.getByLabel('Bieżąca wartość obligacji (PLN)', { exact: true }).fill('100000')
