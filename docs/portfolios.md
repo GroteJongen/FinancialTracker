@@ -65,3 +65,9 @@ Po wybraniu instrumentu i rachunku w operacjach pozostaje wyłącznie Historia z
 Wybór instrumentu i rachunku znajduje się wewnątrz karty Historia zakupów instrumentu. Powtórzony blok nazwy/tickera/ISIN został usunięty. Wyszukiwanie działa na zakupach wybranego instrumentu i rachunku, po dacie (polskiej lub ISO), liczbie jednostek, cenie i prowizji, a także nazwie instrumentu, tickerze, ISIN i nazwie rachunku. Akceptuje przecinek/kropkę i pomija odstępy w kwotach. Nie przeszukuje innych rachunków. Wyniki można wyczyścić jednym przyciskiem.
 
 Sortowanie używa daty zakupu, domyślnie malejąco; przy tej samej dacie kolejność ustala czas utworzenia i ID. Porównywane są teksty dat i formatowane kwoty, bez obliczeń finansowych na Number. Licznik odróżnia brak zakupów od braku wyników. Zmiana instrumentu/rachunku rozpoczyna nową historię z pustym wyszukiwaniem i domyślnym sortowaniem. Backend i dane pozostają bez zmian.
+
+## Zwijane informacje FT-023
+
+Domyślny dashboard pokazuje podsumowanie, akcje odświeżania i sześć kolumn aktywów. Przycisk **Informacje o wycenie** rozwija opisy źródeł Yahoo/NBP, przeliczeń walut, naliczania odsetek i udanych odświeżeń. Przycisk **Szczegóły** w każdym wierszu niezależnie rozwija rachunek, typ/notowanie, średni koszt, daty i źródło ceny, odsetki oraz dostęp do ręcznej wyceny obligacji. Po ponownym otwarciu strony sekcje są zwinięte. Szczegóły nie zmieniają sum ani filtrowania.
+
+Braki wycen i kursów, nieaktualne ceny i błędy dostawców są nadal widoczne bez rozwijania. Przycisk działa przez kliknięcie, Enter i spację, podaje aria-expanded i identyfikator kontrolowanej treści. Ukryta treść nie zajmuje miejsca ani nie pojawia się w nawigacji klawiaturą.

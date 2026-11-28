@@ -139,3 +139,5 @@ Wybierz lub utworz portfel grupujacy rachunki. Podsumowanie i tabela dotycza teg
 Kursy NBP do podsumowania w PLN pobierają się automatycznie po otwarciu strony. Brakujące kursy historyczne uzupełniane są partiami. Przy niedostępności NBP pozostają poprzednie dane i znane kwoty w walucie instrumentu; przycisk NBP pozwala ponowić pobranie.
 
 Kafelek **Odsetki zarobione** pokazuje wszystkie odsetki obligacji od zakupu: narosłe, skapitalizowane i kupony, niezależnie od faktycznej wypłaty. Dotyczy także TOS i respektuje filtry portfela/IKE/IKZE. Kwota brutto jest już uwzględniona w wyniku.
+
+Dashboard ukrywa opisy i źródła pod przyciskiem **Informacje o wycenie**, a metadane aktywów pod **Szczegóły** w każdym wierszu. Sekcje są domyślnie zwinięte. Ostrzeżenia o brakach i błędach pozostają widoczne.

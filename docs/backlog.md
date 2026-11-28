@@ -128,3 +128,7 @@ Status: Ukonczone - 230 testow backendu i 39 przegladarkowych zaliczone w CI. TO
 ## FT-022 - Wszystkie zarobione odsetki
 
 Status: Ukonczone - 236 testow backendu i 39 przegladarkowych zaliczone w CI. Kafelek Odsetki zarobione pokazuje narosłe i skapitalizowane odsetki oraz należne kupony, także przed pierwszą wypłatą TOS/COI/EDO. Osobne pole earned_interest w API jest informacją, bez ponownego dodawania do wyniku i wykresu. Kwota podlega filtrom portfela i IKE/IKZE. Rabat zakupowy nie jest odsetkami. Braki pozostają jawne; dane i wypłaty są zachowane, bez migracji.
+
+## FT-023 - Zwijane informacje w portfelu
+
+Status: Ukonczone - 41 testow przegladarkowych oraz TypeScript/ESLint/build zaliczone w CI. Opisy zasad, źródeł i udanych odświeżeń pod przyciskiem Informacje o wycenie. Metadane pozycji, średni koszt, daty notowania i pobrania, naliczanie odsetek oraz ręczna wycena obligacji pod osobnym przyciskiem Szczegóły. Domyślnie zwinięte, sterowanie myszą i klawiaturą, aria-expanded i aria-controls. Główne kolumny, kwoty i ostrzeżenia pozostają widoczne. Bez zmian backendu i danych.

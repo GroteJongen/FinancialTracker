@@ -170,3 +170,11 @@ CI https://github.com/GroteJongen/FinancialTracker/actions/runs/46128422352 (bb0
 Regresje sprawdzaja odsetki przed pierwsza wyplata TOS, COI i EDO, roznice miedzy odsetkami a rabatem zakupu, kapitalizacje EDO i nalezne kupony COI, brak powtornego dodania do zysku i wartosci aktywow, filtry ALL/STANDARD/IKE/IKZE/RETIREMENT i prywatnej grupy. Przy braku danych earned_interest pozostaje null, a znana czesc jest opisana oddzielnie. Reczne wyceny pozostaja nadrzedne; wartosc ponizej nominalu nie udaje ujemnych ani zerowych odsetek.
 
 Playwright sprawdza kafelek i wiersz TOS z dodatnimi odsetkami, zachowanie po odswiezeniu, wyzerowanie sumy po filtrze bez obligacji i jej przywrocenie po powrocie, a takze jawne niekompletne odsetki przy awarii zrodla. Publiczne proby NBP, Yahoo, stron trzech emisji i GUS przeszly osobno od testow finansowych z atrapami. Lokalnie git diff --check i docker compose --env-file .env.example config --quiet zaliczone. Nie wykonywano operacji na rzeczywistych portfelach.
+
+## FT-023 - Zwijane informacje portfela, 2026-11-28
+
+CI https://github.com/GroteJongen/FinancialTracker/actions/runs/46182255880 (06046a34): 41 testow Playwright, TypeScript/ESLint/build oraz pelny Compose, restart i gotowe obrazy zaliczone. Niezmieniony backend przechodzi 236 testow, Ruff/format i Alembic. Bez migracji i zmian danych.
+
+Przegladarka sprawdza domyslne ukrycie opisow i metadanych obu typow aktywow, niezalezne rozwijanie wierszy, aria-expanded, Enter i spacje, ponowne zwiniecie, reset po odswiezeniu i szerokosc mobilna. Ostrzezenia o braku wyceny i awarii Yahoo pozostaja dostepne przy zamknietych sekcjach. Dotychczasowe testy NBP/Yahoo rozwijaja informacje przed odczytem udanego statusu, a reczna wycena obligacji jest otwierana ze szczegolow.
+
+Lokalnie git diff --check zaliczone. Testy wykonano na danych syntetycznych CI; nie odczytywano ani nie zmieniano rzeczywistych portfeli.
