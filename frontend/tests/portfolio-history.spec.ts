@@ -23,6 +23,7 @@ test('chart loads only after expansion and simulation uses backend results witho
   await expect.poll(() => historyCalls).toBeGreaterThan(0)
   await chart.getByRole('button', { name: 'Symulacja', exact: true }).click()
   await chart.getByLabel('Okres wykresu', { exact: true }).selectOption('1')
+  await chart.getByLabel('Podstawa symulacji', { exact: true }).selectOption('manual')
   await chart.getByLabel('Kapitał początkowy (PLN)', { exact: true }).fill('1000')
   await chart.getByLabel('Miesięczna wpłata (PLN)', { exact: true }).fill('0')
   await chart.getByLabel('Roczna stopa zwrotu (%)', { exact: true }).fill('15')

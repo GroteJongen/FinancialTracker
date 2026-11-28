@@ -84,6 +84,8 @@ def get_history(
     tax_enabled=False,
     tax_rate=Decimal("19"),
 ):
+    from app.application.historical_portfolio import reconstruct
+
     today = business_today()
     start = month_after(today, -12 * years)
     with session.begin():
@@ -149,20 +151,23 @@ def get_history(
             )
             for purchase, _ in bonds
         )
+        first, observations, requirements = reconstruct(
+            session, accounts, securities, bonds,
+            [Observation(str(row.account_id), row.observed_on, row.cost, row.value, row.income) for row in rows],
+            start, today,
+        )
         result = history(
             starts,
             [(str(row.account_id), row.trade_date, row.amount) for row in flows],
-            [
-                Observation(str(row.account_id), row.observed_on, row.cost, row.value, row.income)
-                for row in rows
-            ],
-            start,
+            observations,
+            first,
             today,
             tax_enabled=tax_enabled,
             tax_rate=tax_rate,
             acquisitions=acquisitions,
         )
         return result | dict(
+            history_requirements=requirements,
             as_of=today.isoformat(),
             accounts=[dict(id=str(key), name=value.name) for key, value in accounts.items()],
             contributions=[

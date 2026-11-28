@@ -51,10 +51,10 @@ def symbol_text(value):
     return value
 
 
-def parse(payload: bytes, symbol: str, mic: str, currency: str, kind: str, *, now=None):
+def parse(payload: bytes, symbol: str, mic: str, currency: str, kind: str, *, now=None, limit=LIMIT):
     now = now or datetime.now(UTC)
     try:
-        if len(payload) > LIMIT or mic not in MARKETS:
+        if len(payload) > limit or mic not in MARKETS:
             raise ValueError("response/market")
         data = json.loads(payload, parse_float=Decimal, parse_constant=lambda _: None)
         chart = data["chart"]

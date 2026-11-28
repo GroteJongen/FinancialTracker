@@ -383,3 +383,23 @@ class AccountObservation(Base):
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.clock_timestamp()
     )
+
+
+class HistoricalQuote(Base):
+    __tablename__ = "historical_quotes"
+    __table_args__ = (CheckConstraint("price > 0 AND price < 10000000000", name="ck_historical_quote_price"),)
+    listing_id: Mapped[UUID] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(30), primary_key=True)
+    observed_on: Mapped[date] = mapped_column(Date, primary_key=True)
+    price: Mapped[Decimal] = mapped_column(Numeric(18, 8))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
+
+
+class HistoryDownload(Base):
+    __tablename__ = "history_downloads"
+    listing_id: Mapped[UUID] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(30))
+    attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    as_of: Mapped[date | None] = mapped_column(Date)
+    lease: Mapped[UUID | None]
+    error: Mapped[str | None] = mapped_column(String(30))
