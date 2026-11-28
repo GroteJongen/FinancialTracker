@@ -51,7 +51,9 @@ def symbol_text(value):
     return value
 
 
-def parse(payload: bytes, symbol: str, mic: str, currency: str, kind: str, *, now=None, limit=LIMIT):
+def parse(
+    payload: bytes, symbol: str, mic: str, currency: str, kind: str, *, now=None, limit=LIMIT
+):
     now = now or datetime.now(UTC)
     try:
         if len(payload) > limit or mic not in MARKETS:

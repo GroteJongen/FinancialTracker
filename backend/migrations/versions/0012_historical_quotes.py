@@ -10,16 +10,33 @@ depends_on = None
 
 
 def upgrade():
-    op.create_table("historical_quotes",
-        sa.Column("listing_id", sa.Uuid(), sa.ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True),
+    op.create_table(
+        "historical_quotes",
+        sa.Column(
+            "listing_id",
+            sa.Uuid(),
+            sa.ForeignKey("listings.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
         sa.Column("symbol", sa.String(30), primary_key=True),
         sa.Column("observed_on", sa.Date(), primary_key=True),
         sa.Column("price", sa.Numeric(18, 8), nullable=False),
-        sa.Column("fetched_at", sa.DateTime(timezone=True), server_default=sa.func.clock_timestamp(), nullable=False),
+        sa.Column(
+            "fetched_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.clock_timestamp(),
+            nullable=False,
+        ),
         sa.CheckConstraint("price > 0 AND price < 10000000000", name="ck_historical_quote_price"),
     )
-    op.create_table("history_downloads",
-        sa.Column("listing_id", sa.Uuid(), sa.ForeignKey("listings.id", ondelete="CASCADE"), primary_key=True),
+    op.create_table(
+        "history_downloads",
+        sa.Column(
+            "listing_id",
+            sa.Uuid(),
+            sa.ForeignKey("listings.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
         sa.Column("symbol", sa.String(30), nullable=False),
         sa.Column("attempted_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("as_of", sa.Date()),

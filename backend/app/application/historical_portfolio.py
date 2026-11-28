@@ -16,7 +16,16 @@ from app.domain.bonds import BOND_TERMS
 from app.domain.portfolio_history import Observation, acquisition_cost, month_after
 from app.domain.purchases import business_today
 from app.infrastructure import bond_sources, nbp, yahoo_history
-from app.infrastructure.models import BondSeriesCache, BondValuation, FxRate, HistoricalQuote, HistoryDownload, InflationRate, PriceObservation, YahooListing
+from app.infrastructure.models import (
+    BondSeriesCache,
+    BondValuation,
+    FxRate,
+    HistoricalQuote,
+    HistoryDownload,
+    InflationRate,
+    PriceObservation,
+    YahooListing,
+)
 
 
 def sample_dates(start, end, securities, bonds):
@@ -34,11 +43,34 @@ def sample_dates(start, end, securities, bonds):
 
 def inputs(session, securities, bonds, dates, today):
     ids = {row[2].id for row in securities}
-    mappings = {row.listing_id: row for row in session.scalars(select(YahooListing).where(YahooListing.listing_id.in_(ids)))}
-    downloads = {row.listing_id: row for row in session.scalars(select(HistoryDownload).where(HistoryDownload.listing_id.in_(ids)))}
-    currencies = {(listing.currency, day) for operation, _, listing, _ in securities if listing.currency != "PLN" for day in dates if operation.trade_date <= day}
-    currencies.update((listing.currency, operation.trade_date) for operation, _, listing, _ in securities if listing.currency != "PLN")
-    rates = {(row.currency, row.requested_on): row for row in session.scalars(select(FxRate).where(FxRate.currency.in_({key[0] for key in currencies})))}
+    mappings = {
+        row.listing_id: row
+        for row in session.scalars(select(YahooListing).where(YahooListing.listing_id.in_(ids)))
+    }
+    downloads = {
+        row.listing_id: row
+        for row in session.scalars(
+            select(HistoryDownload).where(HistoryDownload.listing_id.in_(ids))
+        )
+    }
+    currencies = {
+        (listing.currency, day)
+        for operation, _, listing, _ in securities
+        if listing.currency != "PLN"
+        for day in dates
+        if operation.trade_date <= day
+    }
+    currencies.update(
+        (listing.currency, operation.trade_date)
+        for operation, _, listing, _ in securities
+        if listing.currency != "PLN"
+    )
+    rates = {
+        (row.currency, row.requested_on): row
+        for row in session.scalars(
+            select(FxRate).where(FxRate.currency.in_({key[0] for key in currencies}))
+        )
+    }
     quotes, unmapped = {}, set()
     for operation, _, listing, instrument in securities:
         if not any(operation.trade_date <= day < today for day in dates):
@@ -46,13 +78,27 @@ def inputs(session, securities, bonds, dates, today):
         mapping, previous = mappings.get(listing.id), downloads.get(listing.id)
         if mapping is None:
             unmapped.add(str(listing.id))
-        elif previous is None or previous.symbol != mapping.symbol or previous.as_of is None or previous.as_of < today:
-            quotes[listing.id] = (listing.id, mapping.id, mapping.symbol, listing.mic, listing.currency, instrument.kind)
+        elif (
+            previous is None
+            or previous.symbol != mapping.symbol
+            or previous.as_of is None
+            or previous.as_of < today
+        ):
+            quotes[listing.id] = (
+                listing.id,
+                mapping.id,
+                mapping.symbol,
+                listing.mic,
+                listing.currency,
+                instrument.kind,
+            )
     terms, inflation = cached_inputs(session)
     series, months = set(), set()
     for purchase, issue in bonds:
         known = terms.get(issue.series)
-        if (issue.annual_rate is None or (issue.bond_type != "TOS" and issue.margin is None)) and known is None:
+        if (
+            issue.annual_rate is None or (issue.bond_type != "TOS" and issue.margin is None)
+        ) and known is None:
             series.add(issue.series)
         if issue.bond_type != "TOS":
             for period in range(1, BOND_TERMS[issue.bond_type]):
@@ -62,28 +108,56 @@ def inputs(session, securities, bonds, dates, today):
                 key = inflation_month(begins)
                 if key not in inflation:
                     months.add(key)
-    needs = dict(quotes=quotes, fx=currencies - rates.keys(), series=series, cpi=bool(months), unmapped=unmapped)
+    needs = dict(
+        quotes=quotes,
+        fx=currencies - rates.keys(),
+        series=series,
+        cpi=bool(months),
+        unmapped=unmapped,
+    )
     return needs, mappings, downloads, rates, terms, inflation
 
 
 def count(needs):
-    return len(needs["quotes"]) + len(needs["fx"]) + len(needs["series"]) + int(needs["cpi"]) + len(needs["unmapped"])
+    return (
+        len(needs["quotes"])
+        + len(needs["fx"])
+        + len(needs["series"])
+        + int(needs["cpi"])
+        + len(needs["unmapped"])
+    )
 
 
 def reconstruct(session, accounts, securities, bonds, observed, start, today):
     first, dates = sample_dates(start, today, securities, bonds)
-    needs, mappings, downloads, rates, terms, inflation = inputs(session, securities, bonds, dates, today)
+    needs, mappings, downloads, rates, terms, inflation = inputs(
+        session, securities, bonds, dates, today
+    )
     ids = set(mappings)
     closes = defaultdict(list)
-    for row in session.scalars(select(HistoricalQuote).where(HistoricalQuote.listing_id.in_(ids), HistoricalQuote.observed_on.between(first - timedelta(days=7), today))):
+    for row in session.scalars(
+        select(HistoricalQuote).where(
+            HistoricalQuote.listing_id.in_(ids),
+            HistoricalQuote.observed_on.between(first - timedelta(days=7), today),
+        )
+    ):
         mapping, status = mappings.get(row.listing_id), downloads.get(row.listing_id)
         if mapping and row.symbol == mapping.symbol and not (status and status.error == "splits"):
             closes[row.listing_id].append((row.observed_on, row.price))
     manual = defaultdict(list)
-    for row in session.scalars(select(PriceObservation).where(PriceObservation.account_id.in_(accounts), PriceObservation.observed_on.between(first - timedelta(days=7), today))):
-        manual[(row.account_id, row.listing_id)].append((row.observed_on, row.recorded_at, row.price))
+    for row in session.scalars(
+        select(PriceObservation).where(
+            PriceObservation.account_id.in_(accounts),
+            PriceObservation.observed_on.between(first - timedelta(days=7), today),
+        )
+    ):
+        manual[(row.account_id, row.listing_id)].append(
+            (row.observed_on, row.recorded_at, row.price)
+        )
     marks = defaultdict(list)
-    for row in session.scalars(select(BondValuation).where(BondValuation.purchase_id.in_([row[0].id for row in bonds]))):
+    for row in session.scalars(
+        select(BondValuation).where(BondValuation.purchase_id.in_([row[0].id for row in bonds]))
+    ):
         marks[row.purchase_id].append(row)
     present = {(row.account_id, row.day) for row in observed}
     result = list(observed)
@@ -103,8 +177,16 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today):
                 cost_known, value_known, income_known = True, True, True
                 for listing_id, lots in groups.items():
                     listing = lots[0][2]
-                    candidates = [(when, price, 0, None) for when, price in closes[listing_id] if day - timedelta(days=7) <= when <= day]
-                    candidates.extend((when, price, 1, stamp) for when, stamp, price in manual[(key, listing_id)] if day - timedelta(days=7) <= when <= day)
+                    candidates = [
+                        (when, price, 0, None)
+                        for when, price in closes[listing_id]
+                        if day - timedelta(days=7) <= when <= day
+                    ]
+                    candidates.extend(
+                        (when, price, 1, stamp)
+                        for when, stamp, price in manual[(key, listing_id)]
+                        if day - timedelta(days=7) <= when <= day
+                    )
                     chosen = max(candidates, key=lambda row: (row[0], row[2], row[3]), default=None)
                     quantity = sum((row[1].quantity for row in lots), Decimal(0))
                     fx = rates.get((listing.currency, day))
@@ -116,7 +198,9 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today):
                     for operation, details, _, _ in lots:
                         fx = rates.get((listing.currency, operation.trade_date))
                         rate = Decimal(1) if listing.currency == "PLN" else fx.rate if fx else None
-                        amount = acquisition_cost(details.quantity, details.unit_price, details.commission, rate)
+                        amount = acquisition_cost(
+                            details.quantity, details.unit_price, details.commission, rate
+                        )
                         if amount is None:
                             cost_known = False
                         else:
@@ -124,19 +208,40 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today):
                 for purchase, issue in bonds:
                     if purchase.account_id != key or purchase.trade_date > day:
                         continue
-                    cost += acquisition_cost(purchase.quantity, purchase.unit_price, Decimal(0), Decimal(1))
-                    mark = max((row for row in marks[purchase.id] if row.purchase_revision == purchase.revision and row.observed_on == day), key=lambda row: row.recorded_at, default=None)
+                    cost += acquisition_cost(
+                        purchase.quantity, purchase.unit_price, Decimal(0), Decimal(1)
+                    )
+                    mark = max(
+                        (
+                            row
+                            for row in marks[purchase.id]
+                            if row.purchase_revision == purchase.revision and row.observed_on == day
+                        ),
+                        key=lambda row: row.recorded_at,
+                        default=None,
+                    )
                     if mark:
                         value += mark.value
                         income += mark.paid_interest
                     else:
                         try:
-                            calculated, _, _ = calculate_bond(purchase, issue, day, terms, inflation)
+                            calculated, _, _ = calculate_bond(
+                                purchase, issue, day, terms, inflation
+                            )
                             value += calculated.value
                             income += calculated.due_interest
                         except MissingBondData:
                             value_known = income_known = False
-                result.append(Observation(str(key), day, cost if cost_known else None, value if value_known else None, income if income_known else None, "RECONSTRUCTED"))
+                result.append(
+                    Observation(
+                        str(key),
+                        day,
+                        cost if cost_known else None,
+                        value if value_known else None,
+                        income if income_known else None,
+                        "RECONSTRUCTED",
+                    )
+                )
     return first, result, count(needs)
 
 
@@ -144,21 +249,39 @@ def refresh_history(session, owner, scope="ALL", portfolio_id=None, years=3):
     today, now = business_today(), datetime.now(UTC)
     jobs = []
     with session.begin():
-        accounts, securities, bonds = records(session, owner, scope, lock=True, portfolio_id=portfolio_id)
+        accounts, securities, bonds = records(
+            session, owner, scope, lock=True, portfolio_id=portfolio_id
+        )
         _, dates = sample_dates(month_after(today, -12 * years), today, securities, bonds)
         needs, _, _, _, _, _ = inputs(session, securities, bonds, dates, today)
         for item in list(needs["quotes"].values())[:2]:
             listing_id, mapping_id, symbol, mic, currency, kind = item
             token = uuid4()
-            statement = insert(HistoryDownload).values(listing_id=listing_id, symbol=symbol, attempted_at=now, lease=token)
-            reserved = session.scalar(statement.on_conflict_do_update(index_elements=["listing_id"], set_=dict(symbol=symbol, attempted_at=now, lease=token, as_of=case((HistoryDownload.symbol != symbol, None), else_=HistoryDownload.as_of)), where=(HistoryDownload.attempted_at < now - timedelta(minutes=5)) | (HistoryDownload.symbol != symbol)).returning(HistoryDownload.listing_id))
+            statement = insert(HistoryDownload).values(
+                listing_id=listing_id, symbol=symbol, attempted_at=now, lease=token
+            )
+            reserved = session.scalar(
+                statement.on_conflict_do_update(
+                    index_elements=["listing_id"],
+                    set_=dict(
+                        symbol=symbol,
+                        attempted_at=now,
+                        lease=token,
+                        as_of=case(
+                            (HistoryDownload.symbol != symbol, None), else_=HistoryDownload.as_of
+                        ),
+                    ),
+                    where=(HistoryDownload.attempted_at < now - timedelta(minutes=5))
+                    | (HistoryDownload.symbol != symbol),
+                ).returning(HistoryDownload.listing_id)
+            )
             if reserved:
                 jobs.append(("quotes", (item, token)))
         for series in sorted(needs["series"])[:1]:
             jobs.append(("terms", series))
         if needs["cpi"]:
             jobs.append(("cpi", None))
-        for key in sorted(needs["fx"])[:max(0, 8 - len(jobs))]:
+        for key in sorted(needs["fx"])[: max(0, 8 - len(jobs))]:
             jobs.append(("fx", key))
 
     def fetch(job):
@@ -172,7 +295,11 @@ def refresh_history(session, owner, scope="ALL", portfolio_id=None, years=3):
             if kind == "cpi":
                 return bond_sources.inflation()
             return nbp.lookup(*arg)
-        except (yahoo_history.HistoryUnavailable, bond_sources.SourceUnavailable, nbp.FxUnavailable) as failure:
+        except (
+            yahoo_history.HistoryUnavailable,
+            bond_sources.SourceUnavailable,
+            nbp.FxUnavailable,
+        ) as failure:
             return failure
 
     with ThreadPoolExecutor(max_workers=8) as pool:
@@ -184,28 +311,70 @@ def refresh_history(session, owner, scope="ALL", portfolio_id=None, years=3):
                 item, token = arg
                 status = session.get(HistoryDownload, item[0], with_for_update=True)
                 mapping = session.get(YahooListing, item[0])
-                if status is None or status.lease != token or mapping is None or (mapping.id, mapping.symbol) != (item[1], item[2]):
+                if (
+                    status is None
+                    or status.lease != token
+                    or mapping is None
+                    or (mapping.id, mapping.symbol) != (item[1], item[2])
+                ):
                     continue
                 status.lease = None
                 if isinstance(value, Exception):
                     status.error = getattr(value, "code", "unavailable")
                 else:
                     for day, price in value.items():
-                        session.execute(insert(HistoricalQuote).values(listing_id=item[0], symbol=item[2], observed_on=day, price=price).on_conflict_do_update(index_elements=["listing_id", "symbol", "observed_on"], set_=dict(price=price, fetched_at=now)))
+                        session.execute(
+                            insert(HistoricalQuote)
+                            .values(
+                                listing_id=item[0], symbol=item[2], observed_on=day, price=price
+                            )
+                            .on_conflict_do_update(
+                                index_elements=["listing_id", "symbol", "observed_on"],
+                                set_=dict(price=price, fetched_at=now),
+                            )
+                        )
                     status.as_of, status.error = today, None
                     updated += 1
             elif not isinstance(value, Exception):
                 if kind == "fx":
-                    result = session.execute(insert(FxRate).values(currency=value.currency, requested_on=value.requested_on, effective_on=value.effective_on, rate=value.rate, table_number=value.table_number).on_conflict_do_nothing().returning(FxRate.id))
+                    result = session.execute(
+                        insert(FxRate)
+                        .values(
+                            currency=value.currency,
+                            requested_on=value.requested_on,
+                            effective_on=value.effective_on,
+                            rate=value.rate,
+                            table_number=value.table_number,
+                        )
+                        .on_conflict_do_nothing()
+                        .returning(FxRate.id)
+                    )
                     updated += int(result.scalar_one_or_none() is not None)
                 elif kind == "terms":
-                    result = session.execute(insert(BondSeriesCache).values(series=value.series, annual_rate=value.annual_rate, margin=value.margin, source_url=value.source_url).on_conflict_do_nothing().returning(BondSeriesCache.series))
+                    result = session.execute(
+                        insert(BondSeriesCache)
+                        .values(
+                            series=value.series,
+                            annual_rate=value.annual_rate,
+                            margin=value.margin,
+                            source_url=value.source_url,
+                        )
+                        .on_conflict_do_nothing()
+                        .returning(BondSeriesCache.series)
+                    )
                     updated += int(result.scalar_one_or_none() is not None)
                 else:
                     for (year, month), rate in value.items():
                         if date(year, month, 1) >= today.replace(day=1):
                             continue
-                        result = session.execute(insert(InflationRate).values(year=year, month=month, rate=rate, source_url=bond_sources.GUS_URL).on_conflict_do_nothing().returning(InflationRate.year))
+                        result = session.execute(
+                            insert(InflationRate)
+                            .values(
+                                year=year, month=month, rate=rate, source_url=bond_sources.GUS_URL
+                            )
+                            .on_conflict_do_nothing()
+                            .returning(InflationRate.year)
+                        )
                         updated += int(result.scalar_one_or_none() is not None)
             failed += int(isinstance(value, Exception))
         _, securities, bonds = records(session, owner, scope, portfolio_id=portfolio_id)

@@ -152,9 +152,16 @@ def get_history(
             for purchase, _ in bonds
         )
         first, observations, requirements = reconstruct(
-            session, accounts, securities, bonds,
-            [Observation(str(row.account_id), row.observed_on, row.cost, row.value, row.income) for row in rows],
-            start, today,
+            session,
+            accounts,
+            securities,
+            bonds,
+            [
+                Observation(str(row.account_id), row.observed_on, row.cost, row.value, row.income)
+                for row in rows
+            ],
+            start,
+            today,
         )
         result = history(
             starts,

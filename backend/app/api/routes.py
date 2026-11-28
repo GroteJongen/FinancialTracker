@@ -11,7 +11,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.application.accounts import list_accounts
-from app.application.historical_portfolio import refresh_history
 from app.application.bond_contracts import (
     BondAccountCreate,
     BondCorrection,
@@ -26,6 +25,7 @@ from app.application.bonds import (
     get_bond_audit,
     get_bond_purchases,
 )
+from app.application.historical_portfolio import refresh_history
 from app.application.history_contracts import (
     ContributionCancel,
     ContributionCreate,
@@ -425,10 +425,14 @@ def cancel_funding(
 
 
 @router.post("/portfolio/simulation")
-def portfolio_simulation(data: SimulationInput, request: Request, session: Session = Depends(get_session)):
+def portfolio_simulation(
+    data: SimulationInput, request: Request, session: Session = Depends(get_session)
+):
     initial = data.initial
     if data.use_portfolio:
-        snapshot = get_portfolio(session, request.app.state.settings.local_owner_id, data.scope, data.portfolio_id)
+        snapshot = get_portfolio(
+            session, request.app.state.settings.local_owner_id, data.scope, data.portfolio_id
+        )
         value = snapshot["totals"]["value"]
         if value is None:
             raise PurchaseError("Uzupełnij wyceny portfela przed uruchomieniem symulacji.", 422)
@@ -450,5 +454,13 @@ def portfolio_simulation(data: SimulationInput, request: Request, session: Sessi
 
 
 @router.post("/portfolio/history/refresh")
-def portfolio_history_refresh(request: Request, scope: PortfolioScope = "ALL", portfolio_id: UUID | None = None, years: Literal["1", "3", "5"] = "3", session: Session = Depends(get_session)):
-    return refresh_history(session, request.app.state.settings.local_owner_id, scope, portfolio_id, int(years))
+def portfolio_history_refresh(
+    request: Request,
+    scope: PortfolioScope = "ALL",
+    portfolio_id: UUID | None = None,
+    years: Literal["1", "3", "5"] = "3",
+    session: Session = Depends(get_session),
+):
+    return refresh_history(
+        session, request.app.state.settings.local_owner_id, scope, portfolio_id, int(years)
+    )

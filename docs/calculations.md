@@ -92,3 +92,11 @@ Przykład regresji: koszt 43894 PLN, wartość 46825 PLN => wynik 2931 PLN i 6,6
 Koszt odniesienia dla dawnych dat pochodzi z rzeczywistych zakupów, prowizji i przechowywanych kursów NBP z dni zakupów. Brak kursu kosztowego daje null, nie zero. Na dniach z obserwacją pierwszeństwo ma koszt z tej obserwacji. Brak dawnych cen nadal jest przerwą w drugiej linii. Punkty sprzed rozpoczęcia inwestycji nie są liczone jako zebrane wyceny.
 
 Po zapisaniu pełnych wpłat wszystkich aktywnych rachunków wykres korzysta z dotychczasowego trybu Wpłaty oraz Wpłaty + wynik; uwzględnia wtedy nieoprocentowaną resztę wpłat w PLN. Metadane capital_basis i capital odróżniają odniesienie kosztowe od rzeczywistych contributions. Nie tworzymy automatycznie wpisów przelewów.
+
+## FT-027 - Historyczny procent i symulacja portfela
+
+W kazdym punkcie historii ROI = (wartosc aktywow + nalezne kupony - koszt nabycia - opcjonalny szacunkowy podatek) / koszt nabycia * 100. Obliczamy z surowych sum Decimal, bez przedwczesnego zaokraglania. Koszt 0 lub niepelna wycena daje brak procentu. To laczny wynik od nabycia, nie stopa roczna. Widok PLN nadal odroznia koszt zakupow od prawdziwych wplat.
+
+Rekonstrukcja sumuje jedynie zakupy z data <= punkt. Walutowy koszt zachowuje NBP dla dnia zakupu; wartosc korzysta z NBP dla dnia punktu, z poprzednia publikacja obslugiwana przez adapter. TOS kapitalizuje co rok; COI dolicza nalezne kupony do wyniku bez dodawania ich do wartosci aktywow; EDO kapitalizuje. COI/EDO wymagaja rzeczywistego CPI i marzy dla danego okresu. Obowiazuja pozostale reguly rozdzialu obligacji.
+
+Symulacja Aktualny portfel rozpoczyna sie od biezacej wartosci aktywow, a nie kosztu ani przykladowych 10000 PLN. Dodatkowa miesieczna wplata domyslnie 0. Zalozona stopa roczna 15% pozostaje edytowalna. Pierwszy punkt symulacji oznacza nowy poczatek prognozy: przyszly zysk i opcjonalny podatek sa liczone wzgledem tej wartosci; historycznego zysku nie kapitalizujemy drugi raz.

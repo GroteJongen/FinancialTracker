@@ -144,3 +144,11 @@ Status: Ukonczone - 267 testow backendu i 45 przegladarkowych zaliczone w CI. Ch
 ## FT-026 - Wykres zgodny z istniejącym portfelem
 
 Status: Ukonczone - 273 testy backendu i 46 przegladarkowych zaliczone w CI. Brak ręcznych wpłat nie blokuje wyceny. Gdy rejestr jest niepełny, pierwsza linia jest jawnie Kosztem zakupów, druga Wartością aktywów zgodną z podsumowaniem. Procent wyniku pochodzi z tych samych wartości i kosztu, także z kuponami. Koszt dawnych zakupów wynika z zapisanych transakcji i kursów NBP; brakujących wycen nie odtwarzamy. Żadne wpłaty nie są dopisywane do bazy.
+
+## FT-027 - Historyczna stopa zwrotu i symulacja aktualnego portfela
+
+Status: Weryfikacja w CI.
+
+Historia ma domyslny widok procentowego wyniku od nabycia i alternatywny widok PLN. Uzupelnia miesieczne wyceny z dziennych cen zamkniecia Yahoo, historycznych NBP i rzeczywistych regul TOS/COI/EDO. Zapisane obserwacje maja pierwszenstwo. Braki nie sa interpolowane z dzisiejszej ceny. Symulacja domyslnie bazuje na biezacej wartosci wybranej grupy i filtra rachunkow, dodatkowa wplata wynosi 0. Wlasny kapital pozostaje opcja.
+
+Kryteria: zgodny biezacy wynik i procent z dashboardem, krzywa miesieczna obligacji, brak przyszlych cen w przeszlosci, rzeczywiste CPI/kapitalizacja, walidacja wlasciciela i pelnosci wyceny, przejscie miedzy widokami, zachowany szacunek podatku i zwijanie wykresu.

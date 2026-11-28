@@ -234,7 +234,11 @@ def history(
                 if performance_gain is not None and recorded_cost
                 else None
             )
-            point["valuation_source"] = "RECONSTRUCTED" if any(row.source == "RECONSTRUCTED" and row.day == day for row in observations) else "RECORDED"
+            point["valuation_source"] = (
+                "RECONSTRUCTED"
+                if any(row.source == "RECONSTRUCTED" and row.day == day for row in observations)
+                else "RECORDED"
+            )
             points.append(point)
     observed_dates = {row.day.isoformat() for row in observations}
     return dict(
@@ -243,7 +247,10 @@ def history(
         summary=points[-1],
         has_contributions=bool(flows),
         capital_basis=basis,
-        reconstructed_points=sum(point.get("valuation_source") == "RECONSTRUCTED" and point["value"] is not None for point in points),
+        reconstructed_points=sum(
+            point.get("valuation_source") == "RECONSTRUCTED" and point["value"] is not None
+            for point in points
+        ),
         observed_points=sum(
             point["value"] is not None and point["date"] in observed_dates for point in points
         ),

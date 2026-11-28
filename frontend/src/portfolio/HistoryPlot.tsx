@@ -52,8 +52,8 @@ export default function HistoryPlot({ points, simulated, taxed = false, measure 
       for (let i = 1; i < points.length; i++) if (Math.abs(x(i) - at) < Math.abs(x(closest) - at)) closest = i
       setHover(closest)
     }}>
-      <title>{simulated ? 'Symulacja' : 'Historia'}: wpłaty oraz wartość z wynikiem</title>
-      <text x={left} y="14">Wartość (PLN)</text>
+      <title>{measure === 'return' ? 'Historia stopy zwrotu od nabycia' : simulated ? 'Symulacja wplat i wartosci' : 'Historia kapitalu i wartosci aktywow'}</title>
+      <text x={left} y="14">{measure === 'return' ? 'Stopa zwrotu (%)' : 'Wartosc (PLN)'}</text>
       {[0, 1, 2, 3, 4].map((tick) => <g key={tick}><line x1={left} x2={right} y1={bottom - tick / 4 * (bottom - top)} y2={bottom - tick / 4 * (bottom - top)} className="history-grid" /><text x={left - 8} y={bottom - tick / 4 * (bottom - top) + 4} textAnchor="end">{(floor + (ceiling - floor) * tick / 4).toLocaleString('pl-PL', { notation: measure === 'return' ? 'standard' : 'compact', maximumFractionDigits: 2 }) + (measure === 'return' ? '%' : '')}</text></g>)}
       {tickIndices.map((i, n) => <text key={i} x={x(i)} y={bottom + 23} textAnchor={n === 0 ? 'start' : n === tickIndices.length - 1 ? 'end' : 'middle'}>{formatDate(points[i].date)}</text>)}
       <text x={(left + right) / 2} y={height - 4} textAnchor="middle">Data</text>

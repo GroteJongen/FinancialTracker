@@ -21,9 +21,16 @@ def parse(payload, symbol, mic, currency, kind, *, now=None):
     now = now or datetime.now(UTC)
     try:
         yahoo.parse(payload, symbol, mic, currency, kind, now=now, limit=LIMIT)
-        item = json.loads(payload, parse_float=Decimal, parse_constant=lambda _: None)["chart"]["result"][0]
-        if item.get("events", {}).get("splits"):
-            raise HistoryUnavailable("Historia obejmuje podział jednostek; wymagane są operacje podziału.", "splits")
+        item = json.loads(payload, parse_float=Decimal, parse_constant=lambda _: None)["chart"][
+            "result"
+        ][0]
+        events = item.get("events") or {}
+        if not isinstance(events, dict):
+            raise ValueError("events")
+        if events.get("splits"):
+            raise HistoryUnavailable(
+                "Historia obejmuje podział jednostek; wymagane są operacje podziału.", "splits"
+            )
         stamps, closes = item["timestamp"], item["indicators"]["quote"][0]["close"]
         if not stamps or len(stamps) != len(closes) or len(stamps) > 2000:
             raise ValueError("series")
@@ -52,7 +59,15 @@ def parse(payload, symbol, mic, currency, kind, *, now=None):
         return values
     except HistoryUnavailable:
         raise
-    except (yahoo.YahooUnavailable, KeyError, TypeError, ValueError, IndexError, InvalidOperation, OverflowError) as exc:
+    except (
+        yahoo.YahooUnavailable,
+        KeyError,
+        TypeError,
+        ValueError,
+        IndexError,
+        InvalidOperation,
+        OverflowError,
+    ) as exc:
         raise HistoryUnavailable("Niepełna lub niezgodna historia Yahoo.") from exc
 
 
@@ -61,7 +76,13 @@ def lookup(symbol: str, mic: str, currency: str, kind: str) -> dict[date, Decima
     if mic not in yahoo.MARKETS:
         raise HistoryUnavailable("Nieobsługiwana giełda.")
     url = "https://query1.finance.yahoo.com/v8/finance/chart/" + quote(symbol, safe="")
-    request = Request(url + "?interval=1d&range=5y&events=splits&includePrePost=false", headers={"User-Agent": "FinancialTracker/0.1 (personal portfolio)", "Accept": "application/json"})
+    request = Request(
+        url + "?interval=1d&range=5y&events=splits&includePrePost=false",
+        headers={
+            "User-Agent": "FinancialTracker/0.1 (personal portfolio)",
+            "Accept": "application/json",
+        },
+    )
     try:
         with yahoo.urlopen(request, timeout=4) as response:
             if response.geturl() != request.full_url:

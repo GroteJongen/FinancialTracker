@@ -96,3 +96,11 @@ Opcjonalny podatek jest parametrem odczytu historii oraz symulacji, a nie trwał
 ## ADR-036 - Wycena niezależna od rejestru wpłat
 
 Usuwamy blokadę uzależniającą pokazanie aktywów od wpłat. Dla pustego lub niepełnego rejestru używamy kosztu zakupów jako wyraźnie nazwanego odniesienia, bez wpisywania fikcyjnych przelewów. Wartość aktywów i procent wyniku dla bieżącego punktu odpowiadają podsumowaniu tego samego zestawu rachunków. Faktyczne wpłaty pozostają odrębnymi danymi; po ich uzupełnieniu wraca tryb sumy wpłat z wynikiem. Nie zgadujemy historycznych cen; rekonstruujemy jedynie koszt z istniejących transakcji i dostępnych kursów kosztowych. Bez migracji.
+
+## ADR-037 - Rekonstrukcja wycen i podstawa symulacji
+
+Odchodzimy od samego zbierania obserwacji od chwili instalacji. Dla okresow bez zapisanej obserwacji rekonstruujemy miesieczne punkty na podstawie zakupow istniejacych w danym dniu, niekorygowanych dziennych cen zamkniecia tego samego notowania, datowanych NBP i domenowych zasad obligacji. Dane pochodne nie trafiaja do account_observations; dzisiejszy punkt zawsze pochodzi z dashboardu. Zapisane obserwacje maja pierwszenstwo. Cena zamkniecia moze pochodzic z poprzedniej sesji, maksymalnie 7 dni wstecz; brak ceny pozostawia luke. Wystapienie podzialu jednostek blokuje historie notowania do wdrozenia operacji podzialow. Nie dopisujemy dywidend.
+
+Migracja 0012 dodaje wylacznie cache historical_quotes i rezerwacje history_downloads. Pobranie obejmuje publiczny symbol i staly zakres 5 lat; prywatne rachunki i transakcje nie sa wysylane do Yahoo. Maksymalnie 2 notowania i 8 zadan dostawcow w partii, ponowienie Yahoo po 5 minutach, walidacja tokenu oraz wersji mapowania, HTTP poza transakcja. Frontend laczy najwyzej 30 partii po rozwinieciu wykresu, przerwanie przy bledzie lub braku postepu. Pozostale braki mozna uzupelnic recznie przyciskiem.
+
+Widok procentowy oznacza laczny wynik wzgledem kosztu, zgodnie z dashboardem, bez annualizacji i bez deklarowania TWR/IRR. W symulacji wartosc poczatkowa pochodzi z serwerowego odczytu wybranego portfela oraz zakresu IKE/IKZE. Niepelna wycena blokuje ten tryb. Wynik historyczny nie staje sie roczna stopa prognozy. Manualny kapital pozostaje niezaleznym wariantem.
