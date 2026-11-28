@@ -11,9 +11,19 @@ from app.domain.purchases import business_today
 from app.infrastructure.models import AccountObservation
 
 
-@pytest.mark.parametrize("rate,tax,net", [("19", "28.50", "1121.50"), ("12.5", "18.75", "1131.25"), ("0", "0.00", "1150.00"), ("100", "150.00", "1000.00")])
+@pytest.mark.parametrize(
+    "rate,tax,net",
+    [
+        ("19", "28.50", "1121.50"),
+        ("12.5", "18.75", "1131.25"),
+        ("0", "0.00", "1150.00"),
+        ("100", "150.00", "1000.00"),
+    ],
+)
 def test_tax_reduces_positive_profit_not_contributed_capital(rate, tax, net):
-    result = simulate(D("1000"), D("0"), D("15"), 1, date(2026, 1, 1), tax_enabled=True, tax_rate=D(rate))
+    result = simulate(
+        D("1000"), D("0"), D("15"), 1, date(2026, 1, 1), tax_enabled=True, tax_rate=D(rate)
+    )
     point = result["summary"]
     assert point["gross_value"] == "1150.00"
     assert point["gross_gain"] == "150.00"
@@ -49,7 +59,9 @@ def test_tax_rounding_and_unknown_values_stay_consistent():
 @pytest.mark.parametrize("rate", ["-1", "100.01", "NaN", "Infinity"])
 def test_invalid_tax_rates_fail_closed(rate):
     with pytest.raises(ValueError):
-        simulate(D("1000"), D("0"), D("15"), 1, date(2026, 1, 1), tax_enabled=True, tax_rate=D(rate))
+        simulate(
+            D("1000"), D("0"), D("15"), 1, date(2026, 1, 1), tax_enabled=True, tax_rate=D(rate)
+        )
 
 
 def test_history_tax_is_a_read_only_presentation_of_original_observations():
@@ -67,19 +79,37 @@ def test_history_tax_is_a_read_only_presentation_of_original_observations():
 def test_tax_api_validates_both_modes_and_preserves_default_behavior(ledger):
     client, engine, _, own = ledger
     body = dict(initial="1000", monthly="0", annual_rate="15", years=1)
-    assert client.post("/api/portfolio/simulation", json=body).json()["summary"]["value"] == "1150.00"
-    taxed = client.post("/api/portfolio/simulation", json=body | dict(tax_enabled=True, tax_rate="19"))
+    assert (
+        client.post("/api/portfolio/simulation", json=body).json()["summary"]["value"] == "1150.00"
+    )
+    taxed = client.post(
+        "/api/portfolio/simulation", json=body | dict(tax_enabled=True, tax_rate="19")
+    )
     assert taxed.status_code == 200
     assert taxed.json()["summary"]["value"] == "1121.50"
     for rate in ("-1", "101", "NaN"):
-        assert client.post("/api/portfolio/simulation", json=body | dict(tax_enabled=True, tax_rate=rate)).status_code == 422
-        assert client.get(f"/api/portfolio/history?tax_enabled=true&tax_rate={rate}").status_code == 422
+        assert (
+            client.post(
+                "/api/portfolio/simulation", json=body | dict(tax_enabled=True, tax_rate=rate)
+            ).status_code
+            == 422
+        )
+        assert (
+            client.get(f"/api/portfolio/history?tax_enabled=true&tax_rate={rate}").status_code
+            == 422
+        )
     assert client.get("/api/portfolio/history?tax_enabled=true&tax_rate=19").status_code == 200
-    assert client.post("/api/portfolio/simulation", json=body | dict(tax_enabled="true")).status_code == 422
+    assert (
+        client.post("/api/portfolio/simulation", json=body | dict(tax_enabled="true")).status_code
+        == 422
+    )
     from uuid import uuid4
 
     today = business_today()
-    response = client.post(f"/api/accounts/{own}/contributions", json=dict(request_id=str(uuid4()), amount="1000", trade_date=today.isoformat()))
+    response = client.post(
+        f"/api/accounts/{own}/contributions",
+        json=dict(request_id=str(uuid4()), amount="1000", trade_date=today.isoformat()),
+    )
     assert response.status_code == 201
     with Session(engine) as session, session.begin():
         record_observations(session, {own: [Holding("ETF", D("1000"), D("1150"))]}, today)

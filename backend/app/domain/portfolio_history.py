@@ -54,8 +54,14 @@ def month_after(start: date, months: int) -> date:
 
 
 def simulate(
-    initial: Decimal, monthly: Decimal, annual: Decimal, years: int, start: date,
-    *, tax_enabled=False, tax_rate=Decimal("19"),
+    initial: Decimal,
+    monthly: Decimal,
+    annual: Decimal,
+    years: int,
+    start: date,
+    *,
+    tax_enabled=False,
+    tax_rate=Decimal("19"),
 ):
     validate_tax(tax_rate)
     if years not in (1, 3, 5):
@@ -76,13 +82,20 @@ def simulate(
                 contributions += monthly
             points.append(
                 chart_point(
-                    month_after(start, month), contributions, value,
-                    tax_enabled=tax_enabled, tax_rate=tax_rate,
+                    month_after(start, month),
+                    contributions,
+                    value,
+                    tax_enabled=tax_enabled,
+                    tax_rate=tax_rate,
                 )
             )
     return dict(
-        mode="simulation", annual_rate=format(annual, "f"), points=points, summary=points[-1],
-        tax_enabled=tax_enabled, tax_rate=format(tax_rate, "f"),
+        mode="simulation",
+        annual_rate=format(annual, "f"),
+        points=points,
+        summary=points[-1],
+        tax_enabled=tax_enabled,
+        tax_rate=format(tax_rate, "f"),
     )
 
 
@@ -101,7 +114,9 @@ def history(
     observations: list[Observation],
     start: date,
     end: date,
-    *, tax_enabled=False, tax_rate=Decimal("19"),
+    *,
+    tax_enabled=False,
+    tax_rate=Decimal("19"),
 ):
     """No interpolation, invented past quotes, or purchases masquerading as deposits."""
     validate_tax(tax_rate)
@@ -140,8 +155,11 @@ def history(
             value = contributions + gain if flows and gain is not None else None
             points.append(
                 chart_point(
-                    day, contributions, value,
-                    tax_enabled=tax_enabled, tax_rate=tax_rate,
+                    day,
+                    contributions,
+                    value,
+                    tax_enabled=tax_enabled,
+                    tax_rate=tax_rate,
                 )
             )
     return dict(

@@ -18,7 +18,7 @@ export default function HistoryPlot({ points, simulated, taxed = false }: { poin
   const left = 64, right = width - 16, top = 25, bottom = 265, height = 315
   const times = points.map((point) => Date.parse(point.date))
   const first = times[0] ?? 0, last = times[times.length - 1] ?? first
-  const ceiling = Math.max(1, ...points.flatMap((point) => [Number(point.contributions), Number(point.value ?? '0')])) * 1.08
+  const ceiling = Math.max(1, ...points.flatMap((point) => [Number(point.contributions), Number(point.gross_value ?? point.value ?? '0')])) * 1.08
   const x = (index: number) => left + (times[index] - first) / Math.max(1, last - first) * (right - left)
   const y = (value: string) => bottom - Number(value) / ceiling * (bottom - top)
   const path = (key: 'contributions' | 'value') => {

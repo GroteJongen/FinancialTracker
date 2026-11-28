@@ -69,8 +69,14 @@ def cancel_contribution(session, owner, account_id, contribution_id, reason):
 
 
 def get_history(
-    session, owner: UUID, scope="ALL", portfolio_id=None, years=3,
-    *, tax_enabled=False, tax_rate=Decimal("19"),
+    session,
+    owner: UUID,
+    scope="ALL",
+    portfolio_id=None,
+    years=3,
+    *,
+    tax_enabled=False,
+    tax_rate=Decimal("19"),
 ):
     today = business_today()
     start = month_after(today, -12 * years)

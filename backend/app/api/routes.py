@@ -28,6 +28,8 @@ from app.application.history_contracts import (
     ContributionCancel,
     ContributionCreate,
     SimulationInput,
+)
+from app.application.history_contracts import (
     amount as chart_amount,
 )
 from app.application.market_prices import MappingCreate, configure
@@ -380,8 +382,13 @@ def portfolio_history(
 ):
     try:
         return get_history(
-            session, request.app.state.settings.local_owner_id, scope, portfolio_id, int(years),
-            tax_enabled=tax_enabled, tax_rate=chart_amount(tax_rate, signed=True),
+            session,
+            request.app.state.settings.local_owner_id,
+            scope,
+            portfolio_id,
+            int(years),
+            tax_enabled=tax_enabled,
+            tax_rate=chart_amount(tax_rate, signed=True),
         )
     except ValueError as failure:
         raise PurchaseError(str(failure), 422) from failure
@@ -419,8 +426,13 @@ def cancel_funding(
 def portfolio_simulation(data: SimulationInput):
     try:
         return simulate(
-            data.initial, data.monthly, data.annual_rate, data.years, business_today(),
-            tax_enabled=data.tax_enabled, tax_rate=data.tax_rate,
+            data.initial,
+            data.monthly,
+            data.annual_rate,
+            data.years,
+            business_today(),
+            tax_enabled=data.tax_enabled,
+            tax_rate=data.tax_rate,
         )
     except ValueError as failure:
         raise PurchaseError(str(failure), 422) from failure
