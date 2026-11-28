@@ -58,6 +58,11 @@ jobs:
         continue-on-error: true
         run: python -m tests.network_yahoo
 
+      - name: Check public historical Yahoo network separately
+        if: always()
+        continue-on-error: true
+        run: python -m tests.network_yahoo_history
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

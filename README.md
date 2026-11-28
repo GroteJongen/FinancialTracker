@@ -149,3 +149,7 @@ W podsumowaniu kliknij **Pokaż wykres**. Tryb Historia korzysta z wybranego por
 Na wykresie checkbox **Uwzględnij podatek od zysku** włącza edytowalny szacunek podatku (przykładowo 19%). Pomniejsza wyłącznie dodatni wynik drugiej linii, bez zmiany wpłat, zapisanej historii i podsumowania. Domyślnie wyłączony; szczegóły pod **Jak czytać wykres**.
 
 Wykres działa również bez wpisywania wpłat: pokazuje wtedy **Koszt zakupów**, **Wartość aktywów** i wynik procentowy zgodne z podsumowaniem. Nie tworzy fikcyjnych przelewów. Po uzupełnieniu pełnego rejestru wpłat korzysta z linii Wpłaty oraz Wpłaty + wynik.
+
+### Historia i symulacja portfela
+
+Po rozwinieciu wykresu Historia domyslnie pokazuje stope zwrotu (%); Widok pozwala przelaczyc na PLN. Aplikacja uzupelnia miesieczne punkty z historycznych zamkniec Yahoo, NBP i zasad obligacji. Brakujace dane pozostaja przerwami. Symulacja domyslnie startuje od aktualnej wartosci wybranego portfela z zachowaniem filtrow rachunkow; wlasny kapital mozna wybrac w polu Podstawa symulacji. Zalozona roczna stopa nie jest wyprowadzana z nieannualizowanego wyniku historii. Migracja 0012 uruchamia sie standardowo ze startem backendu.

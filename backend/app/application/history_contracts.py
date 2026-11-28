@@ -48,7 +48,10 @@ class ContributionCancel(BaseModel):
 
 class SimulationInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    initial: Decimal
+    initial: Decimal | None = None
+    use_portfolio: bool = Field(default=False, strict=True)
+    scope: Literal["ALL", "STANDARD", "IKE", "IKZE", "RETIREMENT"] = "ALL"
+    portfolio_id: UUID | None = None
     monthly: Decimal
     annual_rate: Decimal
     years: Literal[1, 3, 5] = 3

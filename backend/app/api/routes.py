@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
@@ -24,6 +25,7 @@ from app.application.bonds import (
     get_bond_audit,
     get_bond_purchases,
 )
+from app.application.historical_portfolio import refresh_history
 from app.application.history_contracts import (
     ContributionCancel,
     ContributionCreate,
@@ -423,10 +425,23 @@ def cancel_funding(
 
 
 @router.post("/portfolio/simulation")
-def portfolio_simulation(data: SimulationInput):
+def portfolio_simulation(
+    data: SimulationInput, request: Request, session: Session = Depends(get_session)
+):
+    initial = data.initial
+    if data.use_portfolio:
+        snapshot = get_portfolio(
+            session, request.app.state.settings.local_owner_id, data.scope, data.portfolio_id
+        )
+        value = snapshot["totals"]["value"]
+        if value is None:
+            raise PurchaseError("Uzupełnij wyceny portfela przed uruchomieniem symulacji.", 422)
+        initial = Decimal(value)
+    if initial is None:
+        raise PurchaseError("Podaj kapitał początkowy albo wybierz bieżący portfel.", 422)
     try:
         return simulate(
-            data.initial,
+            initial,
             data.monthly,
             data.annual_rate,
             data.years,
@@ -436,3 +451,16 @@ def portfolio_simulation(data: SimulationInput):
         )
     except ValueError as failure:
         raise PurchaseError(str(failure), 422) from failure
+
+
+@router.post("/portfolio/history/refresh")
+def portfolio_history_refresh(
+    request: Request,
+    scope: PortfolioScope = "ALL",
+    portfolio_id: UUID | None = None,
+    years: Literal["1", "3", "5"] = "3",
+    session: Session = Depends(get_session),
+):
+    return refresh_history(
+        session, request.app.state.settings.local_owner_id, scope, portfolio_id, int(years)
+    )

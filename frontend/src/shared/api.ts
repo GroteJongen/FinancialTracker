@@ -53,7 +53,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     ).join(' ') : ''
     throw new ApiError([message, fields].filter(Boolean).join(' '), response.status)
   }
-  if (path !== '/api/portfolio/simulation' && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(options.method?.toUpperCase() ?? 'GET')) {
+  if (!['/api/portfolio/simulation', '/api/portfolio/history/refresh'].includes(path.split('?')[0]) && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(options.method?.toUpperCase() ?? 'GET')) {
     window.dispatchEvent(new Event('financialtracker:updated'))
   }
   return body as T

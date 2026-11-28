@@ -8,6 +8,7 @@ test('custom tax affects only the second curve and profit; disabling restores gr
   const chart = portfolio.getByRole('region', { name: 'Wykres portfela', exact: true })
   await chart.getByRole('button', { name: 'Symulacja', exact: true }).click()
   await chart.getByLabel('Okres wykresu', { exact: true }).selectOption('1')
+  await chart.getByLabel('Podstawa symulacji', { exact: true }).selectOption('manual')
   await chart.getByLabel('Kapitał początkowy (PLN)', { exact: true }).fill('1000')
   await chart.getByLabel('Miesięczna wpłata (PLN)', { exact: true }).fill('0')
   await chart.getByLabel('Roczna stopa zwrotu (%)', { exact: true }).fill('15')
