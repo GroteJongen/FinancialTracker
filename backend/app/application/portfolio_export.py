@@ -44,13 +44,20 @@ def _cell(ref, value, style=0):
 
 def _positions(portfolio):
     headers = [
-        "Liczba jednostek", "Nazwa / ticker", "Średnia cena zakupu",
-        "Waluta", "Łączna wartość (PLN)", "Zysk / strata (PLN)", "Rachunek",
+        "Liczba jednostek",
+        "Nazwa / ticker",
+        "Średnia cena zakupu",
+        "Waluta",
+        "Łączna wartość (PLN)",
+        "Zysk / strata (PLN)",
+        "Rachunek",
     ]
     rows = [
         '<row r="1">' + _cell("A1", "Zestawienie portfela", 1) + "</row>",
         '<row r="2">' + _cell("A2", "Stan na: " + portfolio.get("as_of", "")) + "</row>",
-        '<row r="3">' + "".join(_cell(_col(i) + "3", text, 2) for i, text in enumerate(headers, 1)) + "</row>",
+        '<row r="3">'
+        + "".join(_cell(_col(i) + "3", text, 2) for i, text in enumerate(headers, 1))
+        + "</row>",
     ]
     for rownum, item in enumerate(portfolio.get("positions", []), 4):
         ppk = item.get("asset_class") == "PPK"
@@ -89,8 +96,13 @@ def _positions(portfolio):
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
         '<sheetViews><sheetView workbookViewId="0" showGridLines="0">'
         '<pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/>'
-        '</sheetView></sheetViews>' + widths + '<sheetData>' + "".join(rows)
-        + '</sheetData><autoFilter ref="A3:G' + str(last) + '"/></worksheet>'
+        "</sheetView></sheetViews>"
+        + widths
+        + "<sheetData>"
+        + "".join(rows)
+        + '</sheetData><autoFilter ref="A3:G'
+        + str(last)
+        + '"/></worksheet>'
     )
 
 
@@ -100,8 +112,14 @@ def _history(history):
     value_name = "Wartość aktywów po podatku" if history.get("tax_enabled") else "Wartość aktywów"
     rows = [
         '<row r="1">' + _cell("A1", "Historia portfela", 1) + "</row>",
-        '<row r="2">' + _cell("A2", "PLN · podatek: " + ("tak" if history.get("tax_enabled") else "nie")) + "</row>",
-        '<row r="3">' + _cell("A3", "Data", 2) + _cell("B3", capital_name, 2) + _cell("C3", value_name, 2) + "</row>",
+        '<row r="2">'
+        + _cell("A2", "PLN · podatek: " + ("tak" if history.get("tax_enabled") else "nie"))
+        + "</row>",
+        '<row r="3">'
+        + _cell("A3", "Data", 2)
+        + _cell("B3", capital_name, 2)
+        + _cell("C3", value_name, 2)
+        + "</row>",
     ]
     dates, capitals, values = [], [], []
     for index, point in enumerate(points):
@@ -129,7 +147,8 @@ def _history(history):
         '<pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/>'
         '</sheetView></sheetViews><cols><col min="1" max="1" width="16" customWidth="1"/>'
         '<col min="2" max="3" width="29" customWidth="1"/></cols><sheetData>'
-        + "".join(rows) + '</sheetData><drawing r:id="rId1"/></worksheet>'
+        + "".join(rows)
+        + '</sheetData><drawing r:id="rId1"/></worksheet>'
     )
     return worksheet, capital_name, value_name, dates, capitals, values, last
 
@@ -143,19 +162,19 @@ def _chart(capital_name, value_name, last):
         title_ref = "'Historia'!$" + col + "$3"
         return (
             f'<c:ser><c:idx val="{index}"/><c:order val="{index}"/>'
-            f'<c:tx><c:strRef><c:f>{title_ref}</c:f></c:strRef></c:tx>'
+            f"<c:tx><c:strRef><c:f>{title_ref}</c:f></c:strRef></c:tx>"
             f'<c:spPr><a:ln w="28575"><a:solidFill><a:srgbClr val="{color}"/>'
             '</a:solidFill></a:ln></c:spPr><c:marker><c:symbol val="none"/></c:marker>'
-            f'<c:xVal><c:numRef><c:f>{xref}</c:f></c:numRef></c:xVal>'
-            f'<c:yVal><c:numRef><c:f>{yref}</c:f></c:numRef></c:yVal></c:ser>'
+            f"<c:xVal><c:numRef><c:f>{xref}</c:f></c:numRef></c:xVal>"
+            f"<c:yVal><c:numRef><c:f>{yref}</c:f></c:numRef></c:yVal></c:ser>"
         )
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" '
         'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:lang val="pl-PL"/>'
-        '<c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p>'
+        "<c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p>"
         '<a:r><a:rPr lang="pl-PL" sz="1400" b="1"/><a:t>Historia portfela</a:t></a:r>'
-        '</a:p></c:rich></c:tx></c:title><c:plotArea><c:layout/><c:scatterChart>'
+        "</a:p></c:rich></c:tx></c:title><c:plotArea><c:layout/><c:scatterChart>"
         '<c:scatterStyle val="line"/><c:varyColors val="0"/>'
         + series(0, capital_name, "B", "4472C4")
         + series(1, value_name, "C", "ED7D31")
@@ -167,7 +186,7 @@ def _chart(capital_name, value_name, last):
         '<c:valAx><c:axId val="100002"/><c:scaling><c:orientation val="minMax"/></c:scaling>'
         '<c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/>'
         '<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="pl-PL"/>'
-        '<a:t>Wartość (PLN)</a:t></a:r></a:p></c:rich></c:tx></c:title>'
+        "<a:t>Wartość (PLN)</a:t></a:r></a:p></c:rich></c:tx></c:title>"
         '<c:numFmt formatCode="#,##0.00 &quot;PLN&quot;" sourceLinked="0"/>'
         '<c:crossAx val="100001"/><c:crosses val="autoZero"/></c:valAx></c:plotArea>'
         '<c:legend><c:legendPos val="b"/></c:legend><c:plotVisOnly val="1"/>'
@@ -179,7 +198,8 @@ def build_workbook(portfolio, history):
     sheet2, capital_name, value_name, _, _, _, last = _history(history)
     output = BytesIO()
     with ZipFile(output, "w", ZIP_DEFLATED) as book:
-        book.writestr("[Content_Types].xml",
+        book.writestr(
+            "[Content_Types].xml",
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
@@ -190,27 +210,35 @@ def build_workbook(portfolio, history):
             '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
             '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>'
             '<Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>'
-            '</Types>')
-        book.writestr("_rels/.rels",
+            "</Types>",
+        )
+        book.writestr(
+            "_rels/.rels",
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-            '</Relationships>')
-        book.writestr("xl/workbook.xml",
+            "</Relationships>",
+        )
+        book.writestr(
+            "xl/workbook.xml",
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             '<bookViews><workbookView activeTab="0"/></bookViews><sheets>'
             '<sheet name="Zestawienie" sheetId="1" r:id="rId1"/>'
             '<sheet name="Historia" sheetId="2" r:id="rId2"/>'
-            '</sheets><calcPr calcMode="auto" fullCalcOnLoad="1"/></workbook>')
-        book.writestr("xl/_rels/workbook.xml.rels",
+            '</sheets><calcPr calcMode="auto" fullCalcOnLoad="1"/></workbook>',
+        )
+        book.writestr(
+            "xl/_rels/workbook.xml.rels",
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
             '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
             '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
-            '</Relationships>')
-        book.writestr("xl/styles.xml",
+            "</Relationships>",
+        )
+        book.writestr(
+            "xl/styles.xml",
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             '<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00"/>'
@@ -231,26 +259,43 @@ def build_workbook(portfolio, history):
             '<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
             '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
             '<xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
-            '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')
+            '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+        )
         book.writestr("xl/worksheets/sheet1.xml", _positions(portfolio))
         book.writestr("xl/worksheets/sheet2.xml", sheet2)
-        book.writestr("xl/worksheets/_rels/sheet2.xml.rels",
+        book.writestr(
+            "xl/worksheets/_rels/sheet2.xml.rels",
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>'
-            '</Relationships>')
-        book.writestr("xl/drawings/drawing1.xml",
+            "</Relationships>",
+        )
+        book.writestr(
+            "xl/drawings/drawing1.xml",
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            '<xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>4</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
-            '<xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>23</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
-            '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Historia portfela"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>'
-            '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="rId1"/></a:graphicData></a:graphic>'
-            '</xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>')
-        book.writestr("xl/drawings/_rels/drawing1.xml.rels",
+            '<xdr:wsDr '
+            'xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
+            'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+            'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            '<xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff>'
+            '<xdr:row>4</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
+            '<xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff>'
+            '<xdr:row>23</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
+            '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr>'
+            '<xdr:cNvPr id="2" name="Historia portfela"/><xdr:cNvGraphicFramePr/>'
+            '</xdr:nvGraphicFramePr>'
+            '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>'
+            '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">'
+            '<c:chart r:id="rId1"/></a:graphicData></a:graphic>'
+            '</xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>',
+        )
+        book.writestr(
+            "xl/drawings/_rels/drawing1.xml.rels",
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/>'
-            '</Relationships>')
+            "</Relationships>",
+        )
         book.writestr("xl/charts/chart1.xml", _chart(capital_name, value_name, last))
     return output.getvalue()
