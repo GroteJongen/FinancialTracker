@@ -1,3 +1,5 @@
+# ruff: noqa: E501
+
 """Create a minimal XLSX portfolio report with an embedded Excel history chart."""
 
 from datetime import date
