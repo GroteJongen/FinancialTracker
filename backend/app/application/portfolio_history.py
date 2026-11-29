@@ -39,7 +39,9 @@ def record_observations(session, account_holdings, today):
 def create_contribution(session, owner, account_id, data):
     with session.begin():
         lock_owner(session, owner)
-        owned_account(session, account_id, owner, lock=True)
+        account = owned_account(session, account_id, owner, lock=True)
+        if account.kind == "PPK":
+            raise PurchaseError("Wplaty PPK wynikaja z historii wynagrodzenia.", 422)
         previous = session.scalar(
             select(AccountContribution).where(
                 AccountContribution.account_id == account_id,
@@ -81,6 +83,7 @@ def get_history(
     portfolio_id=None,
     years=3,
     *,
+    include_ppk=False,
     tax_enabled=False,
     tax_rate=Decimal("19"),
 ):
@@ -90,7 +93,7 @@ def get_history(
     start = month_after(today, -12 * years)
     with session.begin():
         accounts, securities, bonds = records(
-            session, owner, scope, lock=True, portfolio_id=portfolio_id
+            session, owner, scope, lock=True, portfolio_id=portfolio_id, include_ppk=include_ppk
         )
         flows = session.scalars(
             select(AccountContribution)
@@ -113,6 +116,10 @@ def get_history(
             str(key): value.created_at.astimezone(ZoneInfo("Europe/Warsaw")).date()
             for key, value in accounts.items()
         }
+        from app.application.ppk import load_profile
+        profile = load_profile(session, owner) if any(row.kind == "PPK" for row in accounts.values()) else None
+        if profile:
+            starts[str(profile.account_id)] = profile.started_on
         for operation, _, _, _ in securities:
             key = str(operation.account_id)
             starts[key] = min(starts[key], operation.trade_date)
@@ -163,6 +170,12 @@ def get_history(
             start,
             today,
         )
+        if profile:
+            previous = Decimal(0)
+            for point in sorted((row for row in observations if row.account_id == str(profile.account_id)), key=lambda row: row.day):
+                acquisitions.append((str(profile.account_id), point.day, point.cost - previous if point.cost is not None else None))
+                if point.cost is not None:
+                    previous = point.cost
         result = history(
             starts,
             [(str(row.account_id), row.trade_date, row.amount) for row in flows],
@@ -176,7 +189,7 @@ def get_history(
         return result | dict(
             history_requirements=requirements,
             as_of=today.isoformat(),
-            accounts=[dict(id=str(key), name=value.name) for key, value in accounts.items()],
+            accounts=[dict(id=str(key), name=value.name) for key, value in accounts.items() if value.kind != "PPK"],
             contributions=[
                 dict(
                     id=str(row.id),

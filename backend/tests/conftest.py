@@ -30,6 +30,10 @@ from app.infrastructure.models import (
     Listing,
     Operation,
     Owner,
+    PpkAudit,
+    PpkBalance,
+    PpkPeriod,
+    PpkProfile,
     PortfolioAccount,
     PortfolioGroup,
     PriceObservation,
@@ -120,6 +124,8 @@ def ledger(test_database):
         ids = select(Operation.id).where(Operation.account_id.in_(account_ids))
         bond_ids = select(BondPurchase.id).where(BondPurchase.account_id.in_(account_ids))
         session.execute(delete(BondValuation).where(BondValuation.purchase_id.in_(bond_ids)))
+        for model in (PpkAudit, PpkBalance, PpkPeriod, PpkProfile):
+            session.execute(delete(model).where(model.account_id.in_(account_ids)))
         session.execute(delete(FxRate))
         session.execute(delete(HistoricalQuote))
         session.execute(delete(HistoryDownload))

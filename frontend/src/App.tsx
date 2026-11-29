@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Instruments from './instruments/Instruments'
 import Portfolio from './portfolio/Portfolio'
+import PpkPanel from './portfolio/PpkPanel'
 
 type Account = { id: string; name: string; kind: string; currency: string }
 type Connection =
@@ -21,6 +22,7 @@ function isAccount(value: unknown): value is Account {
 }
 
 export default function App() {
+  const [includePpk, setIncludePpk] = useState(() => { try { return localStorage.getItem('financialtracker:include-ppk') === 'true' } catch { return false } })
   const [connection, setConnection] = useState<Connection>({ status: 'loading' })
   const [selectedAsset, setSelectedAsset] = useState<{ listingId: string; accountId: string } | null>(null)
   const [operationsOpen, setOperationsOpen] = useState(false)
@@ -84,11 +86,11 @@ export default function App() {
             </div>
             <span className="version">WERSJA ROZWOJOWA · 0.1</span>
           </div>
-          {connection.status === 'ready' && <Portfolio accounts={connection.accounts} onOpenAsset={(listingId, accountId) => {
+          {connection.status === 'ready' && <Portfolio includePpk={includePpk} accounts={connection.accounts} onOpenAsset={(listingId, accountId) => {
             setSelectedAsset({ listingId, accountId }); setOperationsOpen(true)
             window.setTimeout(() => document.getElementById('security-operations')?.scrollIntoView({ behavior: 'smooth' }), 0)
           }} />}
-          <div className="section-heading"><h2>Twoje rachunki</h2><span>POŁĄCZENIE Z APLIKACJĄ</span></div>
+          <div className="accounts-ppk-grid"><div><div className="section-heading"><h2>Twoje rachunki</h2><span>POŁĄCZENIE Z APLIKACJĄ</span></div>
           <section className="accounts-panel" aria-label="Rachunki" aria-busy={connection.status === 'loading'}>
             {connection.status === 'loading' && <p role="status">Łączenie z aplikacją…</p>}
             {connection.status === 'error' && <div role="alert" className="error-state">
@@ -98,13 +100,13 @@ export default function App() {
             </div>}
             {connection.status === 'ready' && <>
               <div className="connection-ok" role="status" aria-label="Stan połączenia"><span /> Aplikacja i baza danych są połączone</div>
-              {connection.accounts.length === 0
+              {connection.accounts.filter((account) => account.kind !== 'PPK').length === 0
                 ? <div className="empty-state"><div className="empty-icon" aria-hidden="true">＋</div>
                   <h3>Jeszcze nie masz rachunków</h3>
                   <p>Po przygotowaniu rachunku pojawi się on w tym miejscu.</p>
                   <a className="text-button" href="#security-operations" onClick={() => setOperationsOpen(true)}>Dodaj pierwszy rachunek w sekcji Instrumenty</a>
                 </div>
-                : <div className="account-grid">{connection.accounts.map((account) =>
+                : <div className="account-grid">{connection.accounts.filter((account) => account.kind !== 'PPK').map((account) =>
                   <article className="account-card" key={account.id}>
                     <div className="account-top"><span className="account-symbol" aria-hidden="true">◈</span>
                       <span className="account-type">{account.kind === 'IKE_BONDS' ? 'IKE' : account.kind === 'STANDARD' ? 'Zwykły' : account.kind}</span></div>
@@ -113,9 +115,11 @@ export default function App() {
                   </article>,
                 )}</div>}
             </>}
-          </section>
+          </section></div>
+          {connection.status === 'ready' && <PpkPanel included={includePpk} onInclude={(value) => { setIncludePpk(value); try { localStorage.setItem('financialtracker:include-ppk', String(value)) } catch { /* Preference still applies in this session. */ } }} onChanged={refresh} />}
+          </div>
           <details className="operations-panel" open={operationsOpen} onToggle={(event) => setOperationsOpen(event.currentTarget.open)}><summary>Operacje i katalog aktywów</summary>
-          {connection.status === 'ready' && <Instruments key={selectedAsset?.listingId + '/' + selectedAsset?.accountId} accounts={connection.accounts} onAccountsChanged={refresh} focus={selectedAsset} />}
+          {connection.status === 'ready' && <Instruments key={selectedAsset?.listingId + '/' + selectedAsset?.accountId} accounts={connection.accounts.filter((account) => account.kind !== 'PPK')} onAccountsChanged={refresh} focus={selectedAsset} />}
           </details>
           <footer>FinancialTracker <span>Przejrzystość na każdym etapie.</span></footer>
         </div>
