@@ -95,8 +95,13 @@ def snapshot(profile, mark):
         observed_on = getattr(profile, "calculated_on", None)
         if value is None or observed_on is None:
             return dict(
-                value=None, cost=None, gain=None, gain_percent=None, observed_on=None,
-                withdrawal=None, estimated=False
+                value=None,
+                cost=None,
+                gain=None,
+                gain_percent=None,
+                observed_on=None,
+                withdrawal=None,
+                estimated=False,
             )
         return dict(
             value=money(value),
@@ -231,9 +236,7 @@ def save_config(session, owner, data):
         profile.calculated_balance = (
             Decimal(calculated["total"]) if calculated["total"] is not None else None
         )
-        profile.calculated_on = (
-            business_today() if calculated["total"] is not None else None
-        )
+        profile.calculated_on = business_today() if calculated["total"] is not None else None
         session.flush()
         return dict(account_id=str(account.id), revision=profile.revision)
 
