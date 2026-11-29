@@ -158,3 +158,11 @@ Kryteria: zgodny biezacy wynik i procent z dashboardem, krzywa miesieczna obliga
 Status: Implementacja gotowa do przegladu w PR.
 
 Historia i symulacja zawsze pokazuja kwoty PLN oraz dwie rzeczywiste serie kapitalu i wartosci; usunieto przelacznik osi procentowej. Dymek po najechaniu, dotknieciu lub wyborze klawiatura pokazuje dokladna date, obie kwoty oraz zysk/strate w PLN i procentach. Zachowane filtry, podatek, symulacja i jawny koszt zakupow zamiast fikcyjnych wplat przy niepelnym rejestrze. Bez zmian backendu, migracji i obliczen finansowych.
+
+## FT-029 - PPK, historia pensji i przerw
+
+Status: Implementacja, weryfikacja w CI.
+
+Osobna sekcja PPK obok rachunkow, reczne saldo z data, historia pensji i stawek z przerwami oraz wznowieniami. Wplaty pracownika i pracodawcy oraz doplaty panstwa liczone osobno; nie dodajemy ich do recznego salda. Opt-in do sum/diagramu/historii/symulacji portfela, domyslnie false i serwerowo wlascicielskie. Wlasne portfele moga grupowac PPK, filtry IKE/IKZE go wykluczaja. Symulacja zwrotu przed 60 lat oddziela ZUS, zwrot panstwu i szacunkowy podatek. Bez rzeczywistego zlecania zwrotu.
+
+Kryteria: zmiany pensji, przerwy i wznowienia liczone wedlug okresow; bonus raz i nie przed terminem; obnizona wplata i roczne progi; brak podwojenia salda; checkbox spina sumy i wykres; historia nie cofa dzisiejszego salda w przeszlosc; brak danych nie daje fikcyjnego wyniku; idempotencja, audyt i izolacja wlascicieli.

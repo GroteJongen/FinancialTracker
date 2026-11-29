@@ -108,3 +108,9 @@ Widok procentowy oznacza laczny wynik wzgledem kosztu, zgodnie z dashboardem, be
 ## ADR-038 - Kwoty na osi, procent w szczegolach punktu
 
 Doprecyzowanie FT-027: os pionowa zawsze przedstawia PLN, pierwsza linia wplaty (lub jawnie oznaczony koszt nabycia przy niepelnym rejestrze), druga wartosc z wynikiem. Procent nie zastepuje linii kapitalu. Dymek prezentuje date i gotowe z API kwoty oraz gain_percent; nie wylicza stop frontendowo i nie interpoluje danych finansowych miedzy punktami. Wybierany jest najblizszy dostepny punkt datowany, braki pozostaja jawne. Identyczne zasady prezentacji dla historii, symulacji i szacunku podatku.
+
+## ADR-039 - PPK jako dobrowolnie wlaczany agregat
+
+Jedno laczne PPK na wlasciciela zapobiega wielokrotnemu przyznaniu jednorazowej wplaty powitalnej i doplat rocznych. Wspolny Account umozliwia przypisanie do grup portfeli, odrebne modele oddzielaja wynagrodzenia od instrumentow i rzeczywistych przelewow. Zapisane saldo jest wartoscia aktywow; szacunek finansowania sluzy odniesieniu kosztowemu, nie powieksza salda. Wybor include_ppk jest domyslnie wylaczony w API, a filtr IKE/IKZE nie moze objac PPK.
+
+Zmiany pensji i przerwy obowiazuja od wskazanego miesiaca wplaty. Jeden przyjety dzien miesiaca wyznacza pierwsza wplata; nie zgadujemy listy plac ani rzeczywistej daty przelewu pracodawcy. Szacunki sa jawne, a doplaty mozna zastapic otrzymanymi datami. Bez danych o biezacej wartosci wedlug zrodla przyjmujemy proporcjonalny wzrost/spadek wszystkich zrodel, co nie jest gwarancja rzeczywistej kwoty zwrotu. Opcjonalne dane instytucji maja pierwszenstwo. Zwrot to tylko odczyt, nie modyfikuje portfela.

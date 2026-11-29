@@ -110,3 +110,9 @@ domain/portfolio_history.py liczy historię i miesięczną symulację Decimal. a
 ## FT-027 - Historia z datowanych zrodel
 
 application/historical_portfolio.py odtwarza miesieczne sumy z zakupow, datowanych kursow oraz istniejacej domeny obligacji. infrastructure/yahoo_history.py waliduje dzienne zamkniecia i metadane notowania. POST portfolio/history/refresh uzupelnia cache poza transakcjami; GET history korzysta z cache bez sieci. HistoryPlot dostaje gotowe wartosci i procenty Decimal jako tekst. POST simulation dla use_portfolio=true weryfikuje wlasciciela, scope i portfolio_id i odczytuje aktualne aktywa serwerowo; ten odczyt moze odswiezyc dzisiejsza obserwacje, tak samo jak dashboard. Manualna symulacja pozostaje bez zapisu. Zadne obliczenie nie tworzy transakcji ani fikcyjnych wplat.
+
+## PPK FT-029
+
+Migracja 0013 dodaje typ Account PPK oraz ppk_profiles (jeden agregat na wlasciciela), ppk_periods (zmiany pensji/stawek/przerw od miesiaca), ppk_balances (niemutowalne datowane salda i opcjonalne dane instytucji) i ppk_audits (wersje konfiguracji). Kwoty i stawki sa NUMERIC, w JSON tekstem. POST salda ma request_id; konfiguracja revision i blokade wlasciciela. Zmiana konfiguracji uniewaznia pochodne obserwacje PPK, zachowujac rzeczywiste salda i audyt.
+
+domain/ppk.py liczy wplaty, doplaty i szacunek zwrotu bez HTTP/ORM. application/ppk.py sprawdza wlasciciela i zapisuje dane. include_ppk domyslnie false jest jawne w dashboardzie, historii i symulacji. Rachunek PPK korzysta z istniejacych grup, ale jest wykluczony z zakupow gieldowych, obligacji oraz recznych przelewow w modulach innych aktywow. Historia PPK wykorzystuje wylacznie datowane salda i obserwacje; nie odtwarza notowan funduszu z biezacego salda.

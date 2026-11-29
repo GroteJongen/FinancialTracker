@@ -87,8 +87,7 @@ def funding(profile, day):
 
 
 def withdrawal(value, employee_paid, employer_paid, state_paid, *, employer_value=None, state_value=None):
-    ""("Proportional source allocation unless supplied by the institution. No money "
-"is moved.")""
+    """Estimate source allocation unless supplied by the institution. No money is moved."""
     with localcontext(prec=80):
         total = employee_paid + employer_paid + state_paid
         if total <= 0 and employer_value is None:

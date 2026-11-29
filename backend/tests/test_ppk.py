@@ -132,6 +132,8 @@ def test_salary_only_and_balance_only_are_not_fabricated_investment_values(ledge
     assert client.post("/api/ppk/balances", json=body).status_code == 201
     view = client.get("/api/portfolio?include_ppk=true").json()["totals"]
     assert view["value"] == "15000.00" and view["cost"] is None and view["gain"] is None
+    chart = client.get("/api/portfolio/history?include_ppk=true&tax_enabled=true").json()["summary"]
+    assert chart["value"] == "15000.00" and chart["gain"] is None and chart["tax"] is None
 
 
 @pytest.mark.parametrize("changes", [dict(employee_rate="4"), dict(employer_rate="1"), dict(salary=10000), dict(owner_id=str(uuid4())), dict(periods=[dict(effective_from="2025-04-02", salary="10000")]), dict(annual_bonuses=[dict(year=2026, received_on="2026-10-01")])])

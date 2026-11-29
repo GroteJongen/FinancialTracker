@@ -185,6 +185,7 @@ def get_history(
             tax_enabled=tax_enabled,
             tax_rate=tax_rate,
             acquisitions=acquisitions,
+            force_cost=bool(profile),
         )
         return result | dict(
             history_requirements=requirements,
