@@ -14,7 +14,7 @@ type Allocation = { asset_class: string; amount: string; percent: string; start:
 type Totals = { earned_interest?: string | null; known_earned_interest?: string; cost: string | null; value: string | null; paid_income: string | null; gain: string | null; gain_percent: string | null; known_value: string; complete: boolean; allocation_value: Allocation[]; allocation_cost: Allocation[] }
 type Position = {
   account_id: string; account_name: string; account_kind: string; label: string; asset_class: string
-  earned_interest?: string | null; currency: string; native_cost: string; native_value: string | null; native_gain?: string | null; native_gain_percent?: string | null; cost_pln: string | null
+  earned_interest?: string | null; currency: string; native_cost: string | null; native_value: string | null; native_gain?: string | null; native_gain_percent?: string | null; cost_pln: string | null
   value_pln: string | null; gain_pln: string | null; paid_income: string | null; reasons: string[]
   observed_on: string | null; purchase_id?: string; purchase_revision?: number
   price_source?: string | null; quoted_at?: string | null; fetched_at?: string | null; stale_price?: boolean

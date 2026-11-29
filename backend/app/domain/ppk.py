@@ -9,7 +9,16 @@ from app.domain.valuation import money
 
 D = Decimal
 RULE_VERSION = "PL-PPK-2026-11-29"
-MINIMUM = {2019: D("2250"), 2020: D("2600"), 2021: D("2800"), 2022: D("3010"), 2023: D("3490"), 2024: D("4242"), 2025: D("4666"), 2026: D("4806")}
+MINIMUM = {
+    2019: D("2250"),
+    2020: D("2600"),
+    2021: D("2800"),
+    2022: D("3010"),
+    2023: D("3490"),
+    2024: D("4242"),
+    2025: D("4666"),
+    2026: D("4806"),
+}
 
 
 def cents(value):
@@ -36,7 +45,11 @@ def funding(profile, day):
             paid_on = month_after(profile.first_payment_on, index)
             if paid_on > day:
                 break
-            settings = max((row for row in getattr(profile, "schedule", ()) if row.effective_from <= paid_on), key=lambda row: row.effective_from, default=profile)
+            settings = max(
+                (row for row in getattr(profile, "schedule", ()) if row.effective_from <= paid_on),
+                key=lambda row: row.effective_from,
+                default=profile,
+            )
             if settings.paused:
                 continue
             salary = settings.salary
@@ -54,15 +67,33 @@ def funding(profile, day):
             floor = minimum(paid_on)
             if settings.employee_rate < 2 and employee > 0:
                 reduced_years.add(paid_on.year)
-            if settings.employee_rate < 2 and employee > 0 and (floor is None or salary + settings.other_income > floor * D("1.2")):
+            if (
+                settings.employee_rate < 2
+                and employee > 0
+                and (floor is None or salary + settings.other_income > floor * D("1.2"))
+            ):
                 invalid_years.add(paid_on.year)
         bonuses = []
         if profile.bonus_mode == "CONFIRMED":
             if profile.welcome_on and profile.welcome_on <= day:
-                bonuses.append(dict(kind="WELCOME", year=None, received_on=profile.welcome_on.isoformat(), amount="250.00"))
+                bonuses.append(
+                    dict(
+                        kind="WELCOME",
+                        year=None,
+                        received_on=profile.welcome_on.isoformat(),
+                        amount="250.00",
+                    )
+                )
             for entry in profile.annual_bonuses:
                 if date.fromisoformat(entry["received_on"]) <= day:
-                    bonuses.append(dict(kind="ANNUAL", year=entry["year"], received_on=entry["received_on"], amount="240.00"))
+                    bonuses.append(
+                        dict(
+                            kind="ANNUAL",
+                            year=entry["year"],
+                            received_on=entry["received_on"],
+                            amount="240.00",
+                        )
+                    )
         else:
             if len(payments) >= 3 and not profile.welcome_elsewhere:
                 full_start = profile.started_on.replace(day=1)
@@ -70,23 +101,58 @@ def funding(profile, day):
                     full_start = month_after(full_start, 1)
                 qualified = max(month_after(full_start, 3) - timedelta(days=1), payments[2])
                 quarter_month = (qualified.month - 1) // 3 * 3 + 3
-                quarter_end = date(qualified.year, quarter_month, monthrange(qualified.year, quarter_month)[1])
+                quarter_end = date(
+                    qualified.year, quarter_month, monthrange(qualified.year, quarter_month)[1]
+                )
                 received = quarter_end + timedelta(days=45)
                 if received <= day:
-                    bonuses.append(dict(kind="WELCOME", year=None, received_on=received.isoformat(), amount="250.00"))
+                    bonuses.append(
+                        dict(
+                            kind="WELCOME",
+                            year=None,
+                            received_on=received.isoformat(),
+                            amount="250.00",
+                        )
+                    )
             for year, total in sorted(annual.items()):
                 wage = MINIMUM.get(year)
                 received = date(year + 1, 4, 15)
-                if wage is None or received > day or year in invalid_years or year in unknown_years or profile.retirement_started:
+                if (
+                    wage is None
+                    or received > day
+                    or year in invalid_years
+                    or year in unknown_years
+                    or profile.retirement_started
+                ):
                     continue
-                threshold = cents(wage * 6 * D("0.035") * (D("0.25") if year in reduced_years else 1))
+                threshold = cents(
+                    wage * 6 * D("0.035") * (D("0.25") if year in reduced_years else 1)
+                )
                 if total >= threshold:
-                    bonuses.append(dict(kind="ANNUAL", year=year, received_on=received.isoformat(), amount="240.00"))
+                    bonuses.append(
+                        dict(
+                            kind="ANNUAL",
+                            year=year,
+                            received_on=received.isoformat(),
+                            amount="240.00",
+                        )
+                    )
         state = sum((D(entry["amount"]) for entry in bonuses), D(0))
-        return dict(employee=money(own) if known else None, employer=money(employer) if known else None, state=money(state), total=money(own + employer + state) if known else None, bonuses=bonuses, invalid_reduced_years=sorted(invalid_years), rule_version=RULE_VERSION, estimated=profile.bonus_mode == "ESTIMATE" or known)
+        return dict(
+            employee=money(own) if known else None,
+            employer=money(employer) if known else None,
+            state=money(state),
+            total=money(own + employer + state) if known else None,
+            bonuses=bonuses,
+            invalid_reduced_years=sorted(invalid_years),
+            rule_version=RULE_VERSION,
+            estimated=profile.bonus_mode == "ESTIMATE" or known,
+        )
 
 
-def withdrawal(value, employee_paid, employer_paid, state_paid, *, employer_value=None, state_value=None):
+def withdrawal(
+    value, employee_paid, employer_paid, state_paid, *, employer_value=None, state_value=None
+):
     """Estimate source allocation unless supplied by the institution. No money is moved."""
     with localcontext(prec=80):
         total = employee_paid + employer_paid + state_paid
@@ -103,4 +169,15 @@ def withdrawal(value, employee_paid, employer_paid, state_paid, *, employer_valu
         # Only the participant's redeemed part: own units and 70% of employer units.
         taxable_gain = max(D(0), before_tax - employee_paid - employer_paid * D("0.70"))
         tax = min(cents(taxable_gain * D("0.19")), before_tax)
-        return dict(value=money(value), employee_value=money(employee), employer_value=money(company), state_return=money(state), zus=money(zus), taxable_gain=money(taxable_gain), tax=money(tax), net=money(before_tax - tax), allocation="INSTITUTION" if supplied else "PROPORTIONAL_ESTIMATE", rule_version=RULE_VERSION)
+        return dict(
+            value=money(value),
+            employee_value=money(employee),
+            employer_value=money(company),
+            state_return=money(state),
+            zus=money(zus),
+            taxable_gain=money(taxable_gain),
+            tax=money(tax),
+            net=money(before_tax - tax),
+            allocation="INSTITUTION" if supplied else "PROPORTIONAL_ESTIMATE",
+            rule_version=RULE_VERSION,
+        )

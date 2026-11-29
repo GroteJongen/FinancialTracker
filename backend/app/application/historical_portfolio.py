@@ -18,14 +18,14 @@ from app.domain.purchases import business_today
 from app.infrastructure import bond_sources, nbp, yahoo_history
 from app.infrastructure.models import (
     AccountContribution,
-    PpkBalance,
-    PpkProfile,
     BondSeriesCache,
     BondValuation,
     FxRate,
     HistoricalQuote,
     HistoryDownload,
     InflationRate,
+    PpkBalance,
+    PpkProfile,
     PriceObservation,
     YahooListing,
 )
@@ -44,7 +44,13 @@ def sample_dates(session, accounts, start, end, securities, bonds):
     )
     for profile in session.scalars(select(PpkProfile).where(PpkProfile.account_id.in_(accounts))):
         entries.append(profile.started_on)
-        entries.extend(session.scalars(select(PpkBalance.observed_on).where(PpkBalance.account_id == profile.account_id, PpkBalance.observed_on <= end)))
+        entries.extend(
+            session.scalars(
+                select(PpkBalance.observed_on).where(
+                    PpkBalance.account_id == profile.account_id, PpkBalance.observed_on <= end
+                )
+            )
+        )
     first = max(start, min(entries, default=start))
     dates = {first, end}
     for month in range(1, 62):
@@ -174,16 +180,29 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today):
         select(BondValuation).where(BondValuation.purchase_id.in_([row[0].id for row in bonds]))
     ):
         marks[row.purchase_id].append(row)
-    from app.application.ppk import load_profile, balances, snapshot
+    from app.application.ppk import balances, load_profile, snapshot
     from app.domain.ppk import funding
+
     owner = next(iter(accounts.values())).owner_id if accounts else None
-    profile = load_profile(session, owner) if any(row.kind == "PPK" for row in accounts.values()) else None
+    profile = (
+        load_profile(session, owner)
+        if any(row.kind == "PPK" for row in accounts.values())
+        else None
+    )
     ppk_marks = balances(session, profile.account_id, today) if profile else []
     present = {(row.account_id, row.day) for row in observed}
     result = list(observed)
     if profile and (str(profile.account_id), today) not in present:
         current = snapshot(profile, ppk_marks[0] if ppk_marks else None)
-        result.append(Observation(str(profile.account_id), today, Decimal(current["cost"]) if current["cost"] is not None else None, Decimal(current["value"]) if current["value"] is not None else None, Decimal(0)))
+        result.append(
+            Observation(
+                str(profile.account_id),
+                today,
+                Decimal(current["cost"]) if current["cost"] is not None else None,
+                Decimal(current["value"]) if current["value"] is not None else None,
+                Decimal(0),
+            )
+        )
     with localcontext(prec=80):
         for day in dates:
             # The current day comes only from the real dashboard observation.
@@ -196,7 +215,16 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today):
                     mark = next((row for row in ppk_marks if row.observed_on == day), None)
                     view = snapshot(profile, mark) if mark else None
                     cost = view["cost"] if view else funding(profile, day)["total"]
-                    result.append(Observation(str(key), day, Decimal(cost) if cost is not None else None, Decimal(view["value"]) if view else None, Decimal(0), "RECONSTRUCTED"))
+                    result.append(
+                        Observation(
+                            str(key),
+                            day,
+                            Decimal(cost) if cost is not None else None,
+                            Decimal(view["value"]) if view else None,
+                            Decimal(0),
+                            "RECONSTRUCTED",
+                        )
+                    )
                     continue
                 groups = defaultdict(list)
                 for operation, details, listing, instrument in securities:

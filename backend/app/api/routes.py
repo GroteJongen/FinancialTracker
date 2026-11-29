@@ -10,8 +10,6 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.application.ppk import get_ppk, save_config, save_balance
-from app.application.ppk_contracts import PpkConfig, PpkBalanceInput
 from app.application.accounts import list_accounts
 from app.application.bond_contracts import (
     BondAccountCreate,
@@ -42,6 +40,8 @@ from app.application.portfolio import get_portfolio, refresh_fx, save_bond_valua
 from app.application.portfolio_contracts import BondValuationCreate
 from app.application.portfolio_groups import GroupCreate, GroupUpdate, list_groups, save_group
 from app.application.portfolio_history import cancel_contribution, create_contribution, get_history
+from app.application.ppk import get_ppk, save_balance, save_config
+from app.application.ppk_contracts import PpkBalanceInput, PpkConfig
 from app.application.purchase_contracts import (
     AuditResponse,
     ListingResponse,
@@ -152,7 +152,13 @@ def portfolio(
     portfolio_id: UUID | None = None,
     session: Session = Depends(get_session),
 ):
-    return get_portfolio(session, request.app.state.settings.local_owner_id, scope, portfolio_id, include_ppk=include_ppk)
+    return get_portfolio(
+        session,
+        request.app.state.settings.local_owner_id,
+        scope,
+        portfolio_id,
+        include_ppk=include_ppk,
+    )
 
 
 @router.post("/portfolio/fx/refresh")
@@ -436,7 +442,11 @@ def portfolio_simulation(
     initial = data.initial
     if data.use_portfolio:
         snapshot = get_portfolio(
-            session, request.app.state.settings.local_owner_id, data.scope, data.portfolio_id, include_ppk=data.include_ppk
+            session,
+            request.app.state.settings.local_owner_id,
+            data.scope,
+            data.portfolio_id,
+            include_ppk=data.include_ppk,
         )
         value = snapshot["totals"]["value"]
         if value is None:
@@ -468,7 +478,12 @@ def portfolio_history_refresh(
     session: Session = Depends(get_session),
 ):
     return refresh_history(
-        session, request.app.state.settings.local_owner_id, scope, portfolio_id, int(years), include_ppk=include_ppk
+        session,
+        request.app.state.settings.local_owner_id,
+        scope,
+        portfolio_id,
+        int(years),
+        include_ppk=include_ppk,
     )
 
 
@@ -483,7 +498,12 @@ def ppk_config(data: PpkConfig, request: Request, session: Session = Depends(get
 
 
 @router.post("/ppk/balances", status_code=201)
-def ppk_balance(data: PpkBalanceInput, request: Request, response: Response, session: Session = Depends(get_session)):
+def ppk_balance(
+    data: PpkBalanceInput,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+):
     result, created = save_balance(session, request.app.state.settings.local_owner_id, data)
     if not created:
         response.status_code = 200

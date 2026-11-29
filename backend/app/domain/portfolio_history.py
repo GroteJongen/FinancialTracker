@@ -203,7 +203,9 @@ def history(
                     costs.append(row.cost)
                 if all(value is not None for value in (row.cost, row.value, row.income)):
                     gains.append(row.value + row.income - row.cost)
-            gain = None if cost_missing or value_missing or income_missing else sum(gains, Decimal(0))
+            gain = (
+                None if cost_missing or value_missing or income_missing else sum(gains, Decimal(0))
+            )
             recorded_cost = None if cost_missing else sum(costs, Decimal(0))
             capital = (
                 contributions

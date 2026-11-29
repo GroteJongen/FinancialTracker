@@ -26,8 +26,14 @@ class PpkRates(BaseModel):
 
     @model_validator(mode="after")
     def rates_valid(self):
-        if not Decimal("0.5") <= self.employee_rate <= 2 or not 0 <= self.employee_extra <= 2 or not Decimal("1.5") <= self.employer_rate <= 4:
-            raise ValueError("Pracownik: podstawowa 0,5-2%, dodatkowa 0-2%; pracodawca lacznie 1,5-4%.")
+        if (
+            not Decimal("0.5") <= self.employee_rate <= 2
+            or not 0 <= self.employee_extra <= 2
+            or not Decimal("1.5") <= self.employer_rate <= 4
+        ):
+            raise ValueError(
+                "Pracownik: podstawowa 0,5-2%, dodatkowa 0-2%; pracodawca lacznie 1,5-4%."
+            )
         if self.other_income is None:
             raise ValueError("Podaj pozostale wynagrodzenie, chocby 0.")
         return self
@@ -98,15 +104,22 @@ class PpkConfig(PpkRates):
         if not self.started_on <= self.first_payment_on <= date(2100, 12, 31):
             raise ValueError("Pierwsza wplata nie moze poprzedzac rozpoczecia PPK.")
         dates = [row.effective_from for row in self.periods]
-        if len(dates) != len(set(dates)) or any(day < self.started_on.replace(day=1) for day in dates):
+        if len(dates) != len(set(dates)) or any(
+            day < self.started_on.replace(day=1) for day in dates
+        ):
             raise ValueError("Zmiany musza miec rozne miesiace i nie moga poprzedzac PPK.")
-        if self.welcome_on and (self.welcome_elsewhere or not self.started_on <= self.welcome_on <= business_today()):
+        if self.welcome_on and (
+            self.welcome_elsewhere or not self.started_on <= self.welcome_on <= business_today()
+        ):
             raise ValueError("Sprawdz date i jednokrotnosc wplaty powitalnej.")
         years = [item.year for item in self.annual_bonuses]
         if len(years) != len(set(years)):
             raise ValueError("Doplata roczna moze wystapic tylko raz na rok.")
         for item in self.annual_bonuses:
-            if item.year < self.started_on.year or not date(item.year + 1, 1, 1) <= item.received_on <= business_today():
+            if (
+                item.year < self.started_on.year
+                or not date(item.year + 1, 1, 1) <= item.received_on <= business_today()
+            ):
                 raise ValueError("Sprawdz rok i date otrzymania doplaty rocznej.")
         return self
 
@@ -127,7 +140,15 @@ class PpkBalanceInput(BaseModel):
     def day(cls, value):
         return parse_trade_date(value)
 
-    @field_validator("value", "employee_paid", "employer_paid", "state_paid", "employer_value", "state_value", mode="before")
+    @field_validator(
+        "value",
+        "employee_paid",
+        "employer_paid",
+        "state_paid",
+        "employer_value",
+        "state_value",
+        mode="before",
+    )
     @classmethod
     def cash(cls, value):
         if value is None:
@@ -139,7 +160,9 @@ class PpkBalanceInput(BaseModel):
 
     @model_validator(mode="after")
     def complete(self):
-        if any(v is not None for v in (self.employee_paid, self.employer_paid, self.state_paid)) and any(v is None for v in (self.employee_paid, self.employer_paid, self.state_paid)):
+        if any(
+            v is not None for v in (self.employee_paid, self.employer_paid, self.state_paid)
+        ) and any(v is None for v in (self.employee_paid, self.employer_paid, self.state_paid)):
             raise ValueError("Podaj wszystkie trzy kwoty wplat albo pozostaw je puste.")
         if (self.employer_value is None) != (self.state_value is None):
             raise ValueError("Podaj obie skladowe salda albo pozostaw je puste.")

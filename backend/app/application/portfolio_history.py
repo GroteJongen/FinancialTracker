@@ -117,7 +117,12 @@ def get_history(
             for key, value in accounts.items()
         }
         from app.application.ppk import load_profile
-        profile = load_profile(session, owner) if any(row.kind == "PPK" for row in accounts.values()) else None
+
+        profile = (
+            load_profile(session, owner)
+            if any(row.kind == "PPK" for row in accounts.values())
+            else None
+        )
         if profile:
             starts[str(profile.account_id)] = profile.started_on
         for operation, _, _, _ in securities:
@@ -172,8 +177,17 @@ def get_history(
         )
         if profile:
             previous = Decimal(0)
-            for point in sorted((row for row in observations if row.account_id == str(profile.account_id)), key=lambda row: row.day):
-                acquisitions.append((str(profile.account_id), point.day, point.cost - previous if point.cost is not None else None))
+            for point in sorted(
+                (row for row in observations if row.account_id == str(profile.account_id)),
+                key=lambda row: row.day,
+            ):
+                acquisitions.append(
+                    (
+                        str(profile.account_id),
+                        point.day,
+                        point.cost - previous if point.cost is not None else None,
+                    )
+                )
                 if point.cost is not None:
                     previous = point.cost
         result = history(
@@ -190,7 +204,11 @@ def get_history(
         return result | dict(
             history_requirements=requirements,
             as_of=today.isoformat(),
-            accounts=[dict(id=str(key), name=value.name) for key, value in accounts.items() if value.kind != "PPK"],
+            accounts=[
+                dict(id=str(key), name=value.name)
+                for key, value in accounts.items()
+                if value.kind != "PPK"
+            ],
             contributions=[
                 dict(
                     id=str(row.id),

@@ -1,6 +1,6 @@
-from datetime import date
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from decimal import Decimal, localcontext
 from uuid import UUID
 
@@ -43,7 +43,15 @@ SCOPES = {
 }
 
 
-def records(session: Session, owner_id: UUID, scope: str, *, lock=False, portfolio_id=None, include_ppk=False):
+def records(
+    session: Session,
+    owner_id: UUID,
+    scope: str,
+    *,
+    lock=False,
+    portfolio_id=None,
+    include_ppk=False,
+):
     query = select(Account).where(Account.owner_id == owner_id).order_by(Account.id)
     if not include_ppk:
         query = query.where(Account.kind != "PPK")
@@ -105,7 +113,9 @@ def cached_rates(session: Session, keys):
     }
 
 
-def get_portfolio(session: Session, owner_id: UUID, scope="ALL", portfolio_id=None, *, include_ppk=False):
+def get_portfolio(
+    session: Session, owner_id: UUID, scope="ALL", portfolio_id=None, *, include_ppk=False
+):
     from app.application.portfolio_history import record_observations
 
     today = business_today()
@@ -319,14 +329,32 @@ def get_portfolio(session: Session, owner_id: UUID, scope="ALL", portfolio_id=No
                 bond_nominal_value=money(Decimal("100") * purchase.quantity),
                 bond_terms_source=terms_source,
             )
-        from app.application.ppk import load_profile, balances, snapshot
+        from app.application.ppk import balances, load_profile, snapshot
+
         if any(account.kind == "PPK" for account in accounts.values()):
             profile = load_profile(session, owner_id)
             marks = balances(session, profile.account_id, today)
             view = snapshot(profile, marks[0] if marks else None)
             cost = Decimal(view["cost"]) if view["cost"] is not None else None
             value = Decimal(view["value"]) if view["value"] is not None else None
-            add(profile.account_id, accounts[profile.account_id].name, "PPK", "PLN", cost, value, Decimal(0), cost, value, [] if value is not None else ["missing_ppk_balance"], date.fromisoformat(view["observed_on"]) if view["observed_on"] else None, quantity="1", unit_price=None, price_source="PPK_MANUAL", ppk_estimated_cost=not bool(marks and marks[0].employee_paid is not None))
+            add(
+                profile.account_id,
+                accounts[profile.account_id].name,
+                "PPK",
+                "PLN",
+                cost,
+                value,
+                Decimal(0),
+                cost,
+                value,
+                ([] if value is not None else ["missing_ppk_balance"])
+                + ([] if cost is not None else ["missing_ppk_funding"]),
+                date.fromisoformat(view["observed_on"]) if view["observed_on"] else None,
+                quantity="1",
+                unit_price=None,
+                price_source="PPK_MANUAL",
+                ppk_estimated_cost=not bool(marks and marks[0].employee_paid is not None),
+            )
         record_observations(session, account_holdings, today)
         missing = sorted(fx_keys(securities) - rates.keys())
         return dict(

@@ -415,8 +415,19 @@ class HistoryDownload(Base):
 
 class PpkProfile(Base):
     __tablename__ = "ppk_profiles"
-    __table_args__ = (CheckConstraint("salary >= 0 AND other_income >= 0", name="ck_ppk_salary"), CheckConstraint(("employee_rate BETWEEN 0.5 AND 2 AND employee_extra BETWEEN 0 AND 2 AND "
-"employer_rate BETWEEN 1.5 AND 4"), name="ck_ppk_rates"), CheckConstraint("first_payment_on >= started_on AND revision > 0", name="ck_ppk_dates_revision"),)
+    __table_args__ = (
+        CheckConstraint("salary >= 0 AND other_income >= 0", name="ck_ppk_salary"),
+        CheckConstraint(
+            (
+                "employee_rate BETWEEN 0.5 AND 2 AND employee_extra BETWEEN 0 AND 2 AND "
+                "employer_rate BETWEEN 1.5 AND 4"
+            ),
+            name="ck_ppk_rates",
+        ),
+        CheckConstraint(
+            "first_payment_on >= started_on AND revision > 0", name="ck_ppk_dates_revision"
+        ),
+    )
     account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
     owner_id: Mapped[UUID] = mapped_column(ForeignKey("owners.id"), unique=True)
     started_on: Mapped[date] = mapped_column(Date)
@@ -437,11 +448,31 @@ class PpkProfile(Base):
 
 class PpkBalance(Base):
     __tablename__ = "ppk_balances"
-    __table_args__ = (UniqueConstraint("account_id", "request_id", name="uq_ppk_balance_request"), CheckConstraint(("value >= 0 AND employee_paid >= 0 AND employer_paid >= 0 AND state_paid >= "
-"0 AND employer_value >= 0 AND state_value >= 0"), name="ck_ppk_balance_amounts"), CheckConstraint(("(employee_paid IS NULL AND employer_paid IS NULL AND state_paid IS NULL) OR "
-"(employee_paid IS NOT NULL AND employer_paid IS NOT NULL AND state_paid IS "
-"NOT NULL)"), name="ck_ppk_paid_complete"), CheckConstraint(("(employer_value IS NULL AND state_value IS NULL) OR (employer_value IS NOT "
-"NULL AND state_value IS NOT NULL AND employer_value + state_value <= value)"), name="ck_ppk_value_complete"),)
+    __table_args__ = (
+        UniqueConstraint("account_id", "request_id", name="uq_ppk_balance_request"),
+        CheckConstraint(
+            (
+                "value >= 0 AND employee_paid >= 0 AND employer_paid >= 0 AND state_paid >= "
+                "0 AND employer_value >= 0 AND state_value >= 0"
+            ),
+            name="ck_ppk_balance_amounts",
+        ),
+        CheckConstraint(
+            (
+                "(employee_paid IS NULL AND employer_paid IS NULL AND state_paid IS NULL) OR "
+                "(employee_paid IS NOT NULL AND employer_paid IS NOT NULL AND state_paid IS "
+                "NOT NULL)"
+            ),
+            name="ck_ppk_paid_complete",
+        ),
+        CheckConstraint(
+            (
+                "(employer_value IS NULL AND state_value IS NULL) OR (employer_value IS NOT "
+                "NULL AND state_value IS NOT NULL AND employer_value + state_value <= value)"
+            ),
+            name="ck_ppk_value_complete",
+        ),
+    )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     account_id: Mapped[UUID] = mapped_column(ForeignKey("ppk_profiles.account_id"), index=True)
     request_id: Mapped[UUID]
@@ -452,7 +483,9 @@ class PpkBalance(Base):
     state_paid: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     employer_value: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     state_value: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
-    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
 
 
 class PpkAudit(Base):
@@ -461,14 +494,26 @@ class PpkAudit(Base):
     account_id: Mapped[UUID] = mapped_column(ForeignKey("ppk_profiles.account_id"), index=True)
     revision: Mapped[int]
     configuration: Mapped[dict] = mapped_column(JSONB)
-    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.clock_timestamp()
+    )
 
 
 class PpkPeriod(Base):
     __tablename__ = "ppk_periods"
-    __table_args__ = (CheckConstraint("salary >= 0 AND other_income >= 0", name="ck_ppk_period_salary"), CheckConstraint(("employee_rate BETWEEN 0.5 AND 2 AND employee_extra BETWEEN 0 AND 2 AND "
-"employer_rate BETWEEN 1.5 AND 4"), name="ck_ppk_period_rates"),)
-    account_id: Mapped[UUID] = mapped_column(ForeignKey("ppk_profiles.account_id"), primary_key=True)
+    __table_args__ = (
+        CheckConstraint("salary >= 0 AND other_income >= 0", name="ck_ppk_period_salary"),
+        CheckConstraint(
+            (
+                "employee_rate BETWEEN 0.5 AND 2 AND employee_extra BETWEEN 0 AND 2 AND "
+                "employer_rate BETWEEN 1.5 AND 4"
+            ),
+            name="ck_ppk_period_rates",
+        ),
+    )
+    account_id: Mapped[UUID] = mapped_column(
+        ForeignKey("ppk_profiles.account_id"), primary_key=True
+    )
     effective_from: Mapped[date] = mapped_column(Date, primary_key=True)
     salary: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     employee_rate: Mapped[Decimal] = mapped_column(Numeric(6, 2))
