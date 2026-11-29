@@ -175,9 +175,7 @@ def portfolio_export(
 ):
     try:
         owner = request.app.state.settings.local_owner_id
-        snapshot = get_portfolio(
-            session, owner, scope, portfolio_id, include_ppk=include_ppk
-        )
+        snapshot = get_portfolio(session, owner, scope, portfolio_id, include_ppk=include_ppk)
         chart = get_history(
             session,
             owner,
