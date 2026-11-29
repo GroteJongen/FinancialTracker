@@ -223,8 +223,12 @@ def save_config(session, owner, data):
             )
         )
         calculated = funding(profile, business_today())
-        profile.calculated_balance = Decimal(calculated["total"]) if calculated["total"] is not None else None
-        profile.calculated_on = business_today() if calculated["total"] is not None else None
+        profile.calculated_balance = (
+            Decimal(calculated["total"]) if calculated["total"] is not None else None
+        )
+        profile.calculated_on = (
+            business_today() if calculated["total"] is not None else None
+        )
         session.flush()
         return dict(account_id=str(account.id), revision=profile.revision)
 
