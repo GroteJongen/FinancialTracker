@@ -168,6 +168,7 @@ def _chart(capital_name, value_name, last):
             f"<c:xVal><c:numRef><c:f>{xref}</c:f></c:numRef></c:xVal>"
             f"<c:yVal><c:numRef><c:f>{yref}</c:f></c:numRef></c:yVal></c:ser>"
         )
+
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" '
