@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures'
 import { formatDecimal } from '../src/shared/api'
 
-test('PPK salary history and pauses, manual balance, opt-in totals/chart and early return', async ({ page }) => {
+test('PPK salary history and pauses, saved contribution estimate, opt-in totals/chart and manual early return', async ({ page }) => {
   await page.goto('/')
   const ppk = page.getByRole('region', { name: 'PPK', exact: true })
   const include = ppk.getByRole('checkbox', { name: 'Uwzględnij PPK w portfelu i na wykresie', exact: true })
@@ -20,6 +20,11 @@ test('PPK salary history and pauses, manual balance, opt-in totals/chart and ear
   await form.getByLabel('Zmiana 2 — Pensja brutto (PLN)', { exact: true }).fill('12000')
   await form.getByRole('button', { name: 'Zapisz ustawienia PPK', exact: true }).click()
   await expect(form).toHaveCount(0)
+  await expect(include).toBeEnabled()
+  await expect(ppk.locator('.ppk-metrics').first()).toContainText('8 680,00 PLN')
+  const estimated = await (await page.request.get('/api/ppk')).json()
+  expect(estimated.snapshot.estimated).toBe(true)
+  expect(estimated.snapshot.value).toBe('8680.00')
   await ppk.getByRole('button', { name: 'Zapisz saldo PPK', exact: true }).click()
   const balance = ppk.getByRole('form', { name: 'Saldo PPK', exact: true })
   await balance.getByLabel('Saldo PPK (PLN)', { exact: true }).fill('10000')
