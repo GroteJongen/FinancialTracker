@@ -273,22 +273,22 @@ def build_workbook(portfolio, history):
         book.writestr(
             "xl/drawings/drawing1.xml",
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<xdr:wsDr '
+            "<xdr:wsDr "
             'xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
             'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
             'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" '
             'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            '<xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff>'
-            '<xdr:row>4</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
-            '<xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff>'
-            '<xdr:row>23</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
+            "<xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff>"
+            "<xdr:row>4</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>"
+            "<xdr:to><xdr:col>12</xdr:col><xdr:colOff>0</xdr:colOff>"
+            "<xdr:row>23</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>"
             '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr>'
             '<xdr:cNvPr id="2" name="Historia portfela"/><xdr:cNvGraphicFramePr/>'
-            '</xdr:nvGraphicFramePr>'
+            "</xdr:nvGraphicFramePr>"
             '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>'
             '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">'
             '<c:chart r:id="rId1"/></a:graphicData></a:graphic>'
-            '</xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>',
+            "</xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>",
         )
         book.writestr(
             "xl/drawings/_rels/drawing1.xml.rels",
