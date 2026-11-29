@@ -99,9 +99,14 @@ def snapshot(profile, mark):
                 withdrawal=None, estimated=False
             )
         return dict(
-            value=money(value), cost=money(value), gain=money(Decimal(0)),
-            gain_percent=money(Decimal(0)), observed_on=observed_on.isoformat(),
-            withdrawal=None, estimated=True, source="CONTRIBUTIONS_ESTIMATE"
+            value=money(value),
+            cost=money(value),
+            gain=money(Decimal(0)),
+            gain_percent=money(Decimal(0)),
+            observed_on=observed_on.isoformat(),
+            withdrawal=None,
+            estimated=True,
+            source="CONTRIBUTIONS_ESTIMATE",
         )
     contributions = marked_funding(profile, mark)
     total = Decimal(contributions["total"]) if contributions["total"] is not None else None
