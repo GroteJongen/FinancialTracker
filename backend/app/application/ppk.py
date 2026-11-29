@@ -91,8 +91,17 @@ def marked_funding(profile, mark):
 
 def snapshot(profile, mark):
     if mark is None:
+        value = getattr(profile, "calculated_balance", None)
+        observed_on = getattr(profile, "calculated_on", None)
+        if value is None or observed_on is None:
+            return dict(
+                value=None, cost=None, gain=None, gain_percent=None, observed_on=None,
+                withdrawal=None, estimated=False
+            )
         return dict(
-            value=None, cost=None, gain=None, gain_percent=None, observed_on=None, withdrawal=None
+            value=money(value), cost=money(value), gain=money(Decimal(0)),
+            gain_percent=money(Decimal(0)), observed_on=observed_on.isoformat(),
+            withdrawal=None, estimated=True, source="CONTRIBUTIONS_ESTIMATE"
         )
     contributions = marked_funding(profile, mark)
     total = Decimal(contributions["total"]) if contributions["total"] is not None else None
@@ -119,6 +128,8 @@ def snapshot(profile, mark):
             funding=contributions,
             withdrawal=estimate,
             id=str(mark.id),
+            estimated=False,
+            source="MANUAL",
         )
 
 
@@ -128,11 +139,19 @@ def get_ppk(session, owner):
         if profile is None:
             return None
         account = session.get(Account, profile.account_id)
-        marks = balances(session, profile.account_id, business_today())
+        today = business_today()
+        marks = balances(session, profile.account_id, today)
+        calculated = funding(profile, today)
+        if calculated["total"] is None:
+            profile.calculated_balance = None
+            profile.calculated_on = None
+        else:
+            profile.calculated_balance = Decimal(calculated["total"])
+            profile.calculated_on = today
         return dict(
             account_id=str(account.id),
             config=config(profile, account),
-            estimated_funding=funding(profile, business_today()),
+            estimated_funding=calculated,
             snapshot=snapshot(profile, marks[0] if marks else None),
             balances=[
                 dict(
@@ -195,6 +214,17 @@ def save_config(session, owner, data):
                 configuration=data.model_dump(mode="json"),
             )
         )
+        session.flush()
+        profile.schedule = list(
+            session.scalars(
+                select(PpkPeriod)
+                .where(PpkPeriod.account_id == profile.account_id)
+                .order_by(PpkPeriod.effective_from)
+            )
+        )
+        calculated = funding(profile, business_today())
+        profile.calculated_balance = Decimal(calculated["total"]) if calculated["total"] is not None else None
+        profile.calculated_on = business_today() if calculated["total"] is not None else None
         session.flush()
         return dict(account_id=str(account.id), revision=profile.revision)
 
