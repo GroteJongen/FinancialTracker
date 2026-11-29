@@ -51,7 +51,7 @@ test('both lines show PLN and hover displays exact date, profit or loss and perc
 
 test('keyboard and touch select dated points; missing results are not shown as zero', async ({ page }) => {
   const chart = await openChart(page, true)
-  const svg = chart.getByRole('img', { name: 'Historia wplat i wyniku portfela', exact: true })
+  const svg = chart.getByRole('img', { name: 'Historia wpłat i wyniku portfela', exact: true })
   await svg.focus()
   await svg.press('Home')
   const tooltip = chart.getByRole('tooltip')

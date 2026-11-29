@@ -54,7 +54,7 @@ export default function HistoryPlot({ points, simulated, taxed = false, capitalL
   return <div ref={container} className="history-plot">
     <div className="history-legend"><span><i className="history-line-deposits" />{capitalLabel}</span><span><i className={simulated ? 'history-line-value simulated' : 'history-line-value'} />{secondLabel}</span></div>
     <div className="history-canvas">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" tabIndex={0} aria-label={simulated ? 'Symulacja wplat i wartosci portfela' : 'Historia wplat i wyniku portfela'} aria-describedby={hover != null ? tooltipId : undefined}
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" tabIndex={0} aria-label={simulated ? 'Symulacja wpłat i wartości portfela' : 'Historia wpłat i wyniku portfela'} aria-describedby={hover != null ? tooltipId : undefined}
         onPointerLeave={(event) => { if (event.pointerType !== 'touch') setHover(null) }} onPointerMove={selectPoint} onPointerDown={selectPoint}
         onFocus={() => setHover((current) => current ?? (points.length ? points.length - 1 : null))} onBlur={() => setHover(null)} onKeyDown={(event) => {
           if (!points.length || !['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape'].includes(event.key)) return
