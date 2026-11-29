@@ -215,12 +215,15 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today):
                     mark = next((row for row in ppk_marks if row.observed_on == day), None)
                     view = snapshot(profile, mark) if mark else None
                     cost = view["cost"] if view else funding(profile, day)["total"]
+                    # Without a dated institution balance, use contributed capital as an
+                    # explicitly estimated value with zero assumed investment return.
+                    value = view["value"] if view else cost
                     result.append(
                         Observation(
                             str(key),
                             day,
                             Decimal(cost) if cost is not None else None,
-                            Decimal(view["value"]) if view else None,
+                            Decimal(value) if value is not None else None,
                             Decimal(0),
                             "RECONSTRUCTED",
                         )
