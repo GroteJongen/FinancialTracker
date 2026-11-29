@@ -163,7 +163,10 @@ def test_ppk_opt_in_groups_filters_history_simulation_and_read_only_return(ledge
     history = client.get(f"/api/portfolio/history?include_ppk=true&portfolio_id={group}").json()
     assert history["summary"]["value"] == "10000.00"
     assert history["summary"]["capital"] == "8680.00"
-    assert any(point["value"] is None for point in history["points"][:-1])
+    assert any(
+        point["value"] == point["capital"] and point["value"] is not None
+        for point in history["points"][:-1]
+    )
     assert all(point["value"] != "10000.00" for point in history["points"][:-1])
     args = dict(
         use_portfolio=True,
@@ -212,7 +215,6 @@ def test_contribution_estimate_is_saved_and_manual_balance_remains_distinct(ledg
     totals = client.get("/api/portfolio?include_ppk=true").json()["totals"]
     assert totals["value"] == "8680.00" and totals["cost"] == "8680.00"
     revision = calculated["config"]["expected_revision"]
-    revision = client.get("/api/ppk").json()["config"]["expected_revision"]
     assert (
         client.put(
             "/api/ppk", json=config(expected_revision=revision, salary=None, periods=[])
