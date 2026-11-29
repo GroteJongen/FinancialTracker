@@ -37,6 +37,7 @@ from app.application.history_contracts import (
 from app.application.market_prices import MappingCreate, configure
 from app.application.market_prices import refresh as refresh_yahoo
 from app.application.portfolio import get_portfolio, refresh_fx, save_bond_valuation
+from app.application.portfolio_export import build_workbook
 from app.application.portfolio_contracts import BondValuationCreate
 from app.application.portfolio_groups import GroupCreate, GroupUpdate, list_groups, save_group
 from app.application.portfolio_history import cancel_contribution, create_contribution, get_history
@@ -158,6 +159,41 @@ def portfolio(
         scope,
         portfolio_id,
         include_ppk=include_ppk,
+    )
+
+
+@router.get("/portfolio/export.xlsx")
+def portfolio_export(
+    request: Request,
+    include_ppk: bool = False,
+    scope: PortfolioScope = "ALL",
+    portfolio_id: UUID | None = None,
+    years: Literal["1", "3", "5"] = "3",
+    tax_enabled: bool = False,
+    tax_rate: str = "19",
+    session: Session = Depends(get_session),
+):
+    try:
+        owner = request.app.state.settings.local_owner_id
+        snapshot = get_portfolio(
+            session, owner, scope, portfolio_id, include_ppk=include_ppk
+        )
+        chart = get_history(
+            session,
+            owner,
+            scope,
+            portfolio_id,
+            int(years),
+            tax_enabled=tax_enabled,
+            tax_rate=chart_amount(tax_rate, signed=True),
+            include_ppk=include_ppk,
+        )
+    except ValueError as failure:
+        raise PurchaseError(str(failure), 422) from failure
+    return Response(
+        content=build_workbook(snapshot, chart),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="zestawienie-portfela.xlsx"'},
     )
 
 
