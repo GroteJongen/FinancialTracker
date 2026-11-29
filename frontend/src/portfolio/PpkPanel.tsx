@@ -33,6 +33,10 @@ export default function PpkPanel({ included, onInclude, onChanged }: { included:
     void request<Ppk | null>('/api/ppk', { signal: controller.signal }).then((row) => { setData(row); setReady(true); setError('') }).catch((failure) => { if (!controller.signal.aborted) { setReady(false); setError(failure instanceof Error ? failure.message : 'Nie udało się pobrać PPK.') } })
     return () => controller.abort()
   }, [version])
+  const canInclude = ready && data?.snapshot.value != null
+  useEffect(() => {
+    if (ready && !canInclude && included) onInclude(false)
+  }, [ready, canInclude, included, onInclude])
   async function saveConfig(event: FormEvent) {
     event.preventDefault()
     if (!draft || lock.current) return
@@ -60,7 +64,8 @@ export default function PpkPanel({ included, onInclude, onChanged }: { included:
   const w = data?.snapshot.withdrawal
   return <section className="ppk-panel" aria-label="PPK">
     <div className="section-heading"><h2>PPK</h2><span>PRACOWNICZY PLAN KAPITAŁOWY</span></div>
-    <label className="ppk-checkbox"><input type="checkbox" checked={included} onChange={(e) => onInclude(e.target.checked)} />Uwzględnij PPK w portfelu i na wykresie</label>
+    <label className="ppk-checkbox"><input type="checkbox" checked={included} disabled={!canInclude} onChange={(e) => onInclude(e.target.checked)} />Uwzględnij PPK w portfelu i na wykresie</label>
+    {ready && !canInclude && <p className="form-hint" role="status">Zapisz saldo PPK, aby dodać je do portfela i wykresu. Bez datowanego salda wartość PPK jest nieznana.</p>}
     <p className="form-hint">PPK jest uwzględniane w widoku „Wszystkie”. Dla własnego portfela przypisz do niego rachunek PPK przez „Edytuj portfel”.</p>
     {!ready && !error && <p role="status">Pobieranie PPK.</p>}
     {error && <p role="alert">{error}<button type="button" className="text-button" onClick={() => setVersion((v) => v + 1)}>Odśwież PPK</button></p>}
