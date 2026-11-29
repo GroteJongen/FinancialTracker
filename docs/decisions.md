@@ -104,3 +104,7 @@ Odchodzimy od samego zbierania obserwacji od chwili instalacji. Dla okresow bez 
 Migracja 0012 dodaje wylacznie cache historical_quotes i rezerwacje history_downloads. Pobranie obejmuje publiczny symbol i staly zakres 5 lat; prywatne rachunki i transakcje nie sa wysylane do Yahoo. Maksymalnie 2 notowania i 8 zadan dostawcow w partii, ponowienie Yahoo po 5 minutach, walidacja tokenu oraz wersji mapowania, HTTP poza transakcja. Frontend laczy najwyzej 30 partii po rozwinieciu wykresu, przerwanie przy bledzie lub braku postepu. Pozostale braki mozna uzupelnic recznie przyciskiem.
 
 Widok procentowy oznacza laczny wynik wzgledem kosztu, zgodnie z dashboardem, bez annualizacji i bez deklarowania TWR/IRR. W symulacji wartosc poczatkowa pochodzi z serwerowego odczytu wybranego portfela oraz zakresu IKE/IKZE. Niepelna wycena blokuje ten tryb. Wynik historyczny nie staje sie roczna stopa prognozy. Manualny kapital pozostaje niezaleznym wariantem.
+
+## ADR-038 - Kwoty na osi, procent w szczegolach punktu
+
+Doprecyzowanie FT-027: os pionowa zawsze przedstawia PLN, pierwsza linia wplaty (lub jawnie oznaczony koszt nabycia przy niepelnym rejestrze), druga wartosc z wynikiem. Procent nie zastepuje linii kapitalu. Dymek prezentuje date i gotowe z API kwoty oraz gain_percent; nie wylicza stop frontendowo i nie interpoluje danych finansowych miedzy punktami. Wybierany jest najblizszy dostepny punkt datowany, braki pozostaja jawne. Identyczne zasady prezentacji dla historii, symulacji i szacunku podatku.

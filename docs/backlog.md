@@ -152,3 +152,9 @@ Status: Implementacja gotowa do przegladu w PR.
 Historia ma domyslny widok procentowego wyniku od nabycia i alternatywny widok PLN. Uzupelnia miesieczne wyceny z dziennych cen zamkniecia Yahoo, historycznych NBP i rzeczywistych regul TOS/COI/EDO. Zapisane obserwacje maja pierwszenstwo. Braki nie sa interpolowane z dzisiejszej ceny. Symulacja domyslnie bazuje na biezacej wartosci wybranej grupy i filtra rachunkow, dodatkowa wplata wynosi 0. Wlasny kapital pozostaje opcja.
 
 Kryteria: zgodny biezacy wynik i procent z dashboardem, krzywa miesieczna obligacji, brak przyszlych cen w przeszlosci, rzeczywiste CPI/kapitalizacja, walidacja wlasciciela i pelnosci wyceny, przejscie miedzy widokami, zachowany szacunek podatku i zwijanie wykresu.
+
+## FT-028 - Kwotowa os wykresu i szczegoly punktu
+
+Status: Implementacja gotowa do przegladu w PR.
+
+Historia i symulacja zawsze pokazuja kwoty PLN oraz dwie rzeczywiste serie kapitalu i wartosci; usunieto przelacznik osi procentowej. Dymek po najechaniu, dotknieciu lub wyborze klawiatura pokazuje dokladna date, obie kwoty oraz zysk/strate w PLN i procentach. Zachowane filtry, podatek, symulacja i jawny koszt zakupow zamiast fikcyjnych wplat przy niepelnym rejestrze. Bez zmian backendu, migracji i obliczen finansowych.

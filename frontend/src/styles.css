@@ -43,3 +43,5 @@
 .history-tax-controls{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:18px 0}.history-tax-checkbox{display:flex;align-items:center;gap:9px;font-size:12px}.history-section .history-tax-checkbox input{width:auto;min-width:16px;min-height:16px;accent-color:#28533d}.history-tax-rate{display:flex;align-items:center;gap:10px;font-size:12px}.history-tax-rate input{max-width:100px}@media(max-width:640px){.history-tax-controls{align-items:stretch}.history-tax-rate{width:100%;justify-content:space-between}}
 
 .history-performance{display:block;font-size:12px;margin-top:5px;color:#6c7d63;font-variant-numeric:tabular-nums}
+
+.history-canvas{position:relative}.history-tooltip{position:absolute;top:28px;z-index:2;box-sizing:border-box;max-width:calc(100% - 16px);display:flex;flex-direction:column;gap:7px;padding:13px;border:1px solid #c8d3be;border-radius:8px;background:#fff;color:#193f2f;box-shadow:0 4px 16px #193f2f20;pointer-events:none;font-size:12px;line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.history-tooltip strong{font-size:13px}.history-canvas svg:focus-visible{outline:2px solid #28533d;outline-offset:2px}
