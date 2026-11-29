@@ -443,6 +443,8 @@ class PpkProfile(Base):
     welcome_on: Mapped[date | None] = mapped_column(Date)
     annual_bonuses: Mapped[list] = mapped_column(JSONB)
     retirement_started: Mapped[bool]
+    calculated_balance: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
+    calculated_on: Mapped[date | None] = mapped_column(Date)
     revision: Mapped[int] = mapped_column(default=1)
 
 

@@ -352,7 +352,8 @@ def get_portfolio(
                 date.fromisoformat(view["observed_on"]) if view["observed_on"] else None,
                 quantity="1",
                 unit_price=None,
-                price_source="PPK_MANUAL",
+                price_source="PPK_ESTIMATE" if view.get("estimated") else "PPK_MANUAL",
+                ppk_estimated_value=bool(view.get("estimated")),
                 ppk_estimated_cost=not bool(marks and marks[0].employee_paid is not None),
             )
         record_observations(session, account_holdings, today)

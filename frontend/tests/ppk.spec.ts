@@ -1,9 +1,11 @@
 import { expect, test } from './fixtures'
 import { formatDecimal } from '../src/shared/api'
 
-test('PPK salary history and pauses, manual balance, opt-in totals/chart and early return', async ({ page }) => {
+test('PPK salary history and pauses, saved contribution estimate, opt-in totals/chart and manual early return', async ({ page }) => {
   await page.goto('/')
   const ppk = page.getByRole('region', { name: 'PPK', exact: true })
+  const include = ppk.getByRole('checkbox', { name: 'Uwzględnij PPK w portfelu i na wykresie', exact: true })
+  await expect(include).toBeDisabled()
   await ppk.getByRole('button', { name: /Dodaj PPK|Ustawienia PPK i historia pensji/ }).click()
   const form = ppk.getByRole('form', { name: 'Ustawienia PPK', exact: true })
   await form.getByLabel('Nazwa PPK', { exact: true }).fill('TEST PPK ' + Date.now())
@@ -18,11 +20,17 @@ test('PPK salary history and pauses, manual balance, opt-in totals/chart and ear
   await form.getByLabel('Zmiana 2 — Pensja brutto (PLN)', { exact: true }).fill('12000')
   await form.getByRole('button', { name: 'Zapisz ustawienia PPK', exact: true }).click()
   await expect(form).toHaveCount(0)
+  await expect(include).toBeEnabled()
+  await expect(ppk.locator('.ppk-metrics').first()).toContainText('8 680,00 PLN')
+  const estimated = await (await page.request.get('/api/ppk')).json()
+  expect(estimated.snapshot.estimated).toBe(true)
+  expect(estimated.snapshot.value).toBe('8680.00')
   await ppk.getByRole('button', { name: 'Zapisz saldo PPK', exact: true }).click()
   const balance = ppk.getByRole('form', { name: 'Saldo PPK', exact: true })
   await balance.getByLabel('Saldo PPK (PLN)', { exact: true }).fill('10000')
   await balance.getByRole('button', { name: 'Zapisz saldo PPK', exact: true }).click()
   await expect(ppk.locator('.ppk-metrics').first()).toContainText('10\u00a0000,00 PLN')
+  await expect(include).toBeEnabled()
   const data = await (await page.request.get('/api/ppk')).json()
   expect(data.estimated_funding.employee).toBe('4680.00')
   expect(data.estimated_funding.employer).toBe('3510.00')
@@ -35,7 +43,6 @@ test('PPK salary history and pauses, manual balance, opt-in totals/chart and ear
   await expect(value).toHaveText('0,00 PLN')
   await portfolio.getByRole('button', { name: /^Poka.*wykres$/ }).click()
   const chart = portfolio.getByRole('region', { name: 'Wykres portfela', exact: true })
-  const include = ppk.getByRole('checkbox', { name: 'Uwzględnij PPK w portfelu i na wykresie', exact: true })
   await expect(include).not.toBeChecked()
   await include.check()
   await expect(value).toHaveText('10\u00a0000,00 PLN')

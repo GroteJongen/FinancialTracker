@@ -163,7 +163,10 @@ def test_ppk_opt_in_groups_filters_history_simulation_and_read_only_return(ledge
     history = client.get(f"/api/portfolio/history?include_ppk=true&portfolio_id={group}").json()
     assert history["summary"]["value"] == "10000.00"
     assert history["summary"]["capital"] == "8680.00"
-    assert any(point["value"] is None for point in history["points"][:-1])
+    assert any(
+        point["value"] == point["capital"] and point["value"] is not None
+        for point in history["points"][:-1]
+    )
     assert all(point["value"] != "10000.00" for point in history["points"][:-1])
     args = dict(
         use_portfolio=True,
@@ -201,11 +204,17 @@ def test_ppk_opt_in_groups_filters_history_simulation_and_read_only_return(ledge
         assert session.scalar(select(func.count()).select_from(PpkAudit)) == 1
 
 
-def test_salary_only_and_balance_only_are_not_fabricated_investment_values(ledger):
+def test_contribution_estimate_is_saved_and_manual_balance_remains_distinct(ledger, monkeypatch):
     client, _, _, _ = ledger
+    clock(monkeypatch)
     assert client.put("/api/ppk", json=config()).status_code == 200
-    assert client.get("/api/portfolio?include_ppk=true").json()["totals"]["value"] is None
-    revision = client.get("/api/ppk").json()["config"]["expected_revision"]
+    calculated = client.get("/api/ppk").json()
+    assert calculated["snapshot"]["value"] == "8680.00"
+    assert calculated["snapshot"]["estimated"] is True
+    assert calculated["snapshot"]["withdrawal"] is None
+    totals = client.get("/api/portfolio?include_ppk=true").json()["totals"]
+    assert totals["value"] == "8680.00" and totals["cost"] == "8680.00"
+    revision = calculated["config"]["expected_revision"]
     assert (
         client.put(
             "/api/ppk", json=config(expected_revision=revision, salary=None, periods=[])
