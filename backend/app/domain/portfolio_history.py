@@ -140,6 +140,7 @@ def history(
     tax_enabled=False,
     tax_rate=Decimal("19"),
     acquisitions=None,
+    force_cost=False,
 ):
     """No interpolation, invented past quotes, or purchases masquerading as deposits."""
     validate_tax(tax_rate)
@@ -156,7 +157,7 @@ def history(
     at = 0
     funded = dict.fromkeys(starts, Decimal(0))
     # Missing/incomplete deposits must never suppress already valued assets.
-    basis = "contributions" if flows else "cost"
+    basis = "contributions" if flows and not force_cost else "cost"
     for account in starts:
         row = indexed.get((account, end))
         cash = sum(
@@ -185,19 +186,27 @@ def history(
             gains = []
             values = []
             costs = []
-            missing = False
+            cost_missing = value_missing = income_missing = False
             for key, begins in starts.items():
                 if day < begins:
                     continue
                 row = indexed.get((key, day))
-                if row is None or any(value is None for value in (row.cost, row.value, row.income)):
-                    missing = True
+                if row is None:
+                    cost_missing = value_missing = income_missing = True
                     continue
-                gains.append(row.value + row.income - row.cost)
-                values.append(row.value)
-                costs.append(row.cost)
-            gain = None if missing else sum(gains, Decimal(0))
-            recorded_cost = None if missing else sum(costs, Decimal(0))
+                cost_missing |= row.cost is None
+                value_missing |= row.value is None
+                income_missing |= row.income is None
+                if row.value is not None:
+                    values.append(row.value)
+                if row.cost is not None:
+                    costs.append(row.cost)
+                if all(value is not None for value in (row.cost, row.value, row.income)):
+                    gains.append(row.value + row.income - row.cost)
+            gain = (
+                None if cost_missing or value_missing or income_missing else sum(gains, Decimal(0))
+            )
+            recorded_cost = None if cost_missing else sum(costs, Decimal(0))
             capital = (
                 contributions
                 if basis == "contributions"
@@ -211,17 +220,19 @@ def history(
             )
             value = (
                 None
-                if missing
+                if value_missing or (basis == "contributions" and gain is None)
                 else (contributions + gain if basis == "contributions" else sum(values, Decimal(0)))
             )
             point = chart_point(
                 day,
                 capital if capital is not None else Decimal(0),
-                value,
+                value if gain is not None else None,
                 tax_enabled=tax_enabled,
                 tax_rate=tax_rate,
                 investment_gain=gain,
             )
+            if gain is None and value is not None:
+                point["value"] = point["gross_value"] = money(value)
             point["contributions"] = money(contributions)
             point["capital"] = money(capital)
             performance_gain = (

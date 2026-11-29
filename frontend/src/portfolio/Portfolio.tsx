@@ -14,7 +14,7 @@ type Allocation = { asset_class: string; amount: string; percent: string; start:
 type Totals = { earned_interest?: string | null; known_earned_interest?: string; cost: string | null; value: string | null; paid_income: string | null; gain: string | null; gain_percent: string | null; known_value: string; complete: boolean; allocation_value: Allocation[]; allocation_cost: Allocation[] }
 type Position = {
   account_id: string; account_name: string; account_kind: string; label: string; asset_class: string
-  earned_interest?: string | null; currency: string; native_cost: string; native_value: string | null; native_gain?: string | null; native_gain_percent?: string | null; cost_pln: string | null
+  earned_interest?: string | null; currency: string; native_cost: string | null; native_value: string | null; native_gain?: string | null; native_gain_percent?: string | null; cost_pln: string | null
   value_pln: string | null; gain_pln: string | null; paid_income: string | null; reasons: string[]
   observed_on: string | null; purchase_id?: string; purchase_revision?: number
   price_source?: string | null; quoted_at?: string | null; fetched_at?: string | null; stale_price?: boolean
@@ -24,13 +24,13 @@ type Position = {
   unit_price?: string | null; gain_percent?: string | null; symbol?: string; mic?: string; average_cost?: string | null
 }
 type Snapshot = { bond_requirements?: string[]; portfolio_id?: string | null; scope: string; as_of: string; account_count: number; position_count: number; totals: Totals; positions: Position[]; estimated_fx: boolean; missing_fx: { currency: string; requested_on: string }[]; fx_rates: { currency: string; requested_on: string; effective_on: string; rate: string; table_number: string }[] }
-const labels: Record<string, string> = { BOND: 'Obligacje', ETF: 'ETF-y', STOCK: 'Akcje', REIT: 'REIT-y' }
-const colors: Record<string, string> = { BOND: '#b58a36', ETF: '#426e42', STOCK: '#387e87', REIT: '#8566a5' }
-const reasons: Record<string, string> = { missing_price: 'Brak ceny', outdated_price: 'Cena sprzed ostatniego zakupu', missing_fx: 'Brak kursu NBP', missing_bond_valuation: 'Uzupełnij wycenę obligacji' }
+const labels: Record<string, string> = { BOND: 'Obligacje', ETF: 'ETF-y', STOCK: 'Akcje', REIT: 'REIT-y', PPK: 'PPK' }
+const colors: Record<string, string> = { BOND: '#b58a36', ETF: '#426e42', STOCK: '#387e87', REIT: '#8566a5', PPK: '#5874ad' }
+const reasons: Record<string, string> = { missing_ppk_balance: 'Zapisz saldo w sekcji PPK', missing_ppk_funding: 'Uzupełnij historię pensji lub wpłaty PPK z raportu', missing_price: 'Brak ceny', outdated_price: 'Cena sprzed ostatniego zakupu', missing_fx: 'Brak kursu NBP', missing_bond_valuation: 'Uzupełnij wycenę obligacji' }
 const scopes = [['ALL', 'Wszystkie'], ['STANDARD', 'Zwykłe'], ['IKE', 'IKE'], ['IKZE', 'IKZE'], ['RETIREMENT', 'IKE + IKZE']]
 const amount = (value: string | null | undefined) => value == null ? '—' : formatDecimal(value, 2) + ' PLN'
 
-export default function Portfolio({ accounts = [], onOpenAsset }: { accounts?: Account[]; onOpenAsset?: (listingId: string, accountId: string) => void }) {
+export default function Portfolio({ accounts = [], onOpenAsset, includePpk = false }: { includePpk?: boolean; accounts?: Account[]; onOpenAsset?: (listingId: string, accountId: string) => void }) {
   const [portfolioId, setPortfolioId] = useState('')
   const [scope, setScope] = useState('ALL')
   const [version, setVersion] = useState(0)
@@ -51,8 +51,8 @@ export default function Portfolio({ accounts = [], onOpenAsset }: { accounts?: A
   const fxRun = useRef(0)
   const [fxState, setFxState] = useState<{ query: string; busy: boolean; text: string; warning?: boolean } | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
-  const key = scope + '/' + portfolioId + '/' + version
-  const query = 'scope=' + scope + (portfolioId ? '&portfolio_id=' + portfolioId : '')
+  const key = scope + '/' + portfolioId + '/' + version + '/' + includePpk
+  const query = 'scope=' + scope + (portfolioId ? '&portfolio_id=' + portfolioId : '') + '&include_ppk=' + (includePpk && scope === 'ALL')
   const data = loaded?.key === key ? loaded.data : null
 
   useEffect(() => {
@@ -147,7 +147,7 @@ export default function Portfolio({ accounts = [], onOpenAsset }: { accounts?: A
         onClick={() => { setScope(value); setEditing(null); setMessage('') }}>{label}</button>)}
     </div>
     <dl className="portfolio-cards">{cards.map(([label, value]) => <div key={label} className={label === 'Łączny zysk / strata' && totals?.gain?.startsWith('-') ? 'portfolio-loss' : ''}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    <PortfolioHistory key={query} query={query} version={version} ready={!!data} currentValue={totals?.value ?? null} />
+    <PortfolioHistory key={scope + '/' + portfolioId} query={query} version={version} ready={!!data} currentValue={totals?.value ?? null} />
     <div className="portfolio-actions"><button type="button" className="text-button" disabled={busy || marketBusy} onClick={() => { setVersion((value) => value + 1); void fetchMarket(); void fetchFx(); if (data?.positions.some((item) => item.asset_class === 'BOND')) void fetchBonds() }}>Odśwież podsumowanie</button>
       <button type="button" className="secondary-button" disabled={busy || fxBusy || !data} onClick={() => { void fetchFx() }}>{fxBusy ? 'Pobieranie NBP…' : 'Pobierz kursy NBP'}</button></div>
     {!data && !error && <p role="status">Pobieranie podsumowania portfela…</p>}
@@ -180,7 +180,7 @@ export default function Portfolio({ accounts = [], onOpenAsset }: { accounts?: A
       <caption className="sr-only">Wszystkie aktywa wybranego portfela</caption>
       <thead><tr><th>Liczba jednostek</th><th>Nazwa</th><th>Cena jednostki</th><th>Wartość</th><th>Zysk / strata</th><th>Zysk / strata (%)</th></tr></thead>
       <tbody>{data.positions.map((item) => <tr key={item.account_id + '/' + (item.purchase_id ?? item.listing_id)}>
-        <td>{formatDecimal(item.quantity)}</td>
+        <td>{item.asset_class === 'PPK' ? '—' : formatDecimal(item.quantity)}</td>
         <td>{item.listing_id && onOpenAsset ? <button type="button" className="text-button portfolio-asset-name" onClick={() => onOpenAsset(item.listing_id!, item.account_id)}>{item.label}</button> : <strong>{item.label}</strong>}
           {item.stale_price && <small>Cena starsza niż 4 dni</small>}
           {item.yahoo?.failed && <small>Ostatnia próba Yahoo nieudana; poprzednia cena zachowana</small>}
@@ -191,7 +191,7 @@ export default function Portfolio({ accounts = [], onOpenAsset }: { accounts?: A
           <small>{item.account_name} · {item.account_kind === 'STANDARD' ? 'Zwykły' : item.account_kind}</small>
           {item.average_cost && <small>Średni koszt jednostki: {formatDecimal(item.average_cost, 2)} {item.currency}</small>}
           {item.observed_on && <small>Wycena: {formatDate(item.observed_on)}</small>}
-          {item.price_source && <small>{item.price_source === 'YAHOO' ? 'Yahoo Finance' : 'Cena ręczna'}</small>}
+          {item.price_source && <small>{item.price_source === 'PPK_MANUAL' ? 'Ręczne saldo PPK' : item.price_source === 'YAHOO' ? 'Yahoo Finance' : 'Cena ręczna'}</small>}
           {item.quoted_at && <small>Notowanie: {quoteTime(item.quoted_at)}</small>}
           {item.price_source === 'YAHOO' && item.fetched_at && <small>Pobrano: {quoteTime(item.fetched_at)}</small>}
             {item.asset_class === 'BOND' && <small>Odsetki zarobione: {amount(item.earned_interest)}</small>}

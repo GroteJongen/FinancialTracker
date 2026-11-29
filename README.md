@@ -153,3 +153,9 @@ Wykres działa również bez wpisywania wpłat: pokazuje wtedy **Koszt zakupów*
 ### Historia i symulacja portfela
 
 Wykres Historii i Symulacji pokazuje dwie linie w PLN. Po najechaniu, dotknieciu lub wybraniu punktu strzalkami dymek pokazuje dokladna date, kapital, wartosc, zysk/strate w PLN i stope zwrotu na ten dzien. Aplikacja uzupelnia miesieczne punkty z historycznych zamkniec Yahoo, NBP i zasad obligacji. Brakujace dane pozostaja przerwami. Symulacja domyslnie startuje od aktualnej wartosci wybranego portfela z zachowaniem filtrow rachunkow; wlasny kapital mozna wybrac w polu Podstawa symulacji. Zalozona roczna stopa nie jest wyprowadzana z nieannualizowanego wyniku historii. Migracja 0012 uruchamia sie standardowo ze startem backendu.
+
+### PPK
+
+Sekcja PPK obok rachunkow przechowuje laczne PPK jednej osoby. Ustaw date rozpoczecia i pierwszej wplaty, poczatkowa pensje brutto, stawki oraz historie zmian od miesiaca wplaty; przerwe i wznowienie zapisuj jako kolejne zmiany. Saldo zapisujesz osobno z data. Wyliczone wplaty i doplaty nie sa dodawane do salda ponownie.
+
+Checkbox Uwzglednij PPK w portfelu i na wykresie jest domyslnie wylaczony, a wybor jest zapamietywany lokalnie. PPK wchodzi do zakresu Wszystkie; dla wlasnego portfela przypisz rachunek PPK do grupy. Nie jest czescia filtrow IKE/IKZE/Zwykle. Pod przyciskiem dostepny jest szacunek zwrotu przed 60. rokiem zycia, z osobnymi kwotami do uczestnika, ZUS, panstwa i podatku. Rozbicie z instytucji moze zastapic szacunkowe proporcje. Zasady i ograniczenia: docs/ppk.md. Migracja 0013 uruchamia sie przy standardowym starcie backendu.

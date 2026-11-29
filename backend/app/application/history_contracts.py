@@ -49,6 +49,7 @@ class ContributionCancel(BaseModel):
 class SimulationInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     initial: Decimal | None = None
+    include_ppk: bool = Field(default=False, strict=True)
     use_portfolio: bool = Field(default=False, strict=True)
     scope: Literal["ALL", "STANDARD", "IKE", "IKZE", "RETIREMENT"] = "ALL"
     portfolio_id: UUID | None = None

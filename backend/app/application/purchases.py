@@ -58,6 +58,8 @@ def matching_currency(listing: Listing, currency: str):
 
 
 def supported_account(session: Session, account: Account, listing: Listing):
+    if account.kind == "PPK":
+        raise PurchaseError("PPK obslugujemy w osobnej sekcji.", 422)
     if account.kind == "IKE_BONDS" and session.get(Instrument, listing.instrument_id).kind in {
         "STOCK",
         "ETF",

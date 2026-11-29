@@ -40,7 +40,7 @@ export default function PortfolioHistory({ query, version, ready, currentValue }
   const [retry, setRetry] = useState(0)
   const id = useId()
   const key = query + '/' + version + '/' + years + '/' + retry + '/' + taxEnabled + '/' + taxParam
-  const simKey = JSON.stringify([initial, monthly, annual, years, taxEnabled, taxParam, initialSource, currentValue, version])
+  const simKey = JSON.stringify([initial, monthly, annual, years, taxEnabled, taxParam, initialSource, currentValue, version, query])
   const data = history?.key === key ? history.data : null
   const sim = simulation?.key === simKey ? simulation.data : null
   const fundingData = data ?? history?.data ?? null
@@ -58,7 +58,7 @@ export default function PortfolioHistory({ query, version, ready, currentValue }
     const controller = new AbortController()
     let active = true
     const timer = setTimeout(() => {
-      void request<SimulationData>('/api/portfolio/simulation', { method: 'POST', signal: controller.signal, body: JSON.stringify({ ...(initialSource === 'manual' ? { initial: decimal(initial) } : {}), use_portfolio: initialSource === 'portfolio', scope: new URLSearchParams(query).get('scope') ?? 'ALL', portfolio_id: new URLSearchParams(query).get('portfolio_id'), monthly: decimal(monthly), annual_rate: decimal(annual), years: Number(years), tax_enabled: taxEnabled, tax_rate: taxParam }) })
+      void request<SimulationData>('/api/portfolio/simulation', { method: 'POST', signal: controller.signal, body: JSON.stringify({ ...(initialSource === 'manual' ? { initial: decimal(initial) } : {}), use_portfolio: initialSource === 'portfolio', include_ppk: new URLSearchParams(query).get('include_ppk') === 'true', scope: new URLSearchParams(query).get('scope') ?? 'ALL', portfolio_id: new URLSearchParams(query).get('portfolio_id'), monthly: decimal(monthly), annual_rate: decimal(annual), years: Number(years), tax_enabled: taxEnabled, tax_rate: taxParam }) })
         .then((data) => { if (active) { setSimulation({ key: simKey, data }); setSimulationError('') } })
         .catch((failure) => { if (active) setSimulationError(failure instanceof Error ? failure.message : 'Nie udało się obliczyć symulacji.') })
     }, 300)

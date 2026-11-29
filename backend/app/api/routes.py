@@ -40,6 +40,8 @@ from app.application.portfolio import get_portfolio, refresh_fx, save_bond_valua
 from app.application.portfolio_contracts import BondValuationCreate
 from app.application.portfolio_groups import GroupCreate, GroupUpdate, list_groups, save_group
 from app.application.portfolio_history import cancel_contribution, create_contribution, get_history
+from app.application.ppk import get_ppk, save_balance, save_config
+from app.application.ppk_contracts import PpkBalanceInput, PpkConfig
 from app.application.purchase_contracts import (
     AuditResponse,
     ListingResponse,
@@ -145,11 +147,18 @@ def add_security(
 @router.get("/portfolio")
 def portfolio(
     request: Request,
+    include_ppk: bool = False,
     scope: PortfolioScope = "ALL",
     portfolio_id: UUID | None = None,
     session: Session = Depends(get_session),
 ):
-    return get_portfolio(session, request.app.state.settings.local_owner_id, scope, portfolio_id)
+    return get_portfolio(
+        session,
+        request.app.state.settings.local_owner_id,
+        scope,
+        portfolio_id,
+        include_ppk=include_ppk,
+    )
 
 
 @router.post("/portfolio/fx/refresh")
@@ -375,6 +384,7 @@ def bond_audit(
 @router.get("/portfolio/history")
 def portfolio_history(
     request: Request,
+    include_ppk: bool = False,
     scope: PortfolioScope = "ALL",
     portfolio_id: UUID | None = None,
     years: Literal["1", "3", "5"] = "3",
@@ -391,6 +401,7 @@ def portfolio_history(
             int(years),
             tax_enabled=tax_enabled,
             tax_rate=chart_amount(tax_rate, signed=True),
+            include_ppk=include_ppk,
         )
     except ValueError as failure:
         raise PurchaseError(str(failure), 422) from failure
@@ -431,7 +442,11 @@ def portfolio_simulation(
     initial = data.initial
     if data.use_portfolio:
         snapshot = get_portfolio(
-            session, request.app.state.settings.local_owner_id, data.scope, data.portfolio_id
+            session,
+            request.app.state.settings.local_owner_id,
+            data.scope,
+            data.portfolio_id,
+            include_ppk=data.include_ppk,
         )
         value = snapshot["totals"]["value"]
         if value is None:
@@ -456,11 +471,40 @@ def portfolio_simulation(
 @router.post("/portfolio/history/refresh")
 def portfolio_history_refresh(
     request: Request,
+    include_ppk: bool = False,
     scope: PortfolioScope = "ALL",
     portfolio_id: UUID | None = None,
     years: Literal["1", "3", "5"] = "3",
     session: Session = Depends(get_session),
 ):
     return refresh_history(
-        session, request.app.state.settings.local_owner_id, scope, portfolio_id, int(years)
+        session,
+        request.app.state.settings.local_owner_id,
+        scope,
+        portfolio_id,
+        int(years),
+        include_ppk=include_ppk,
     )
+
+
+@router.get("/ppk")
+def ppk_get(request: Request, session: Session = Depends(get_session)):
+    return get_ppk(session, request.app.state.settings.local_owner_id)
+
+
+@router.put("/ppk")
+def ppk_config(data: PpkConfig, request: Request, session: Session = Depends(get_session)):
+    return save_config(session, request.app.state.settings.local_owner_id, data)
+
+
+@router.post("/ppk/balances", status_code=201)
+def ppk_balance(
+    data: PpkBalanceInput,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+):
+    result, created = save_balance(session, request.app.state.settings.local_owner_id, data)
+    if not created:
+        response.status_code = 200
+    return result

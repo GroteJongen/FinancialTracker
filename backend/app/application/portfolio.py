@@ -1,5 +1,6 @@
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from decimal import Decimal, localcontext
 from uuid import UUID
 
@@ -42,8 +43,18 @@ SCOPES = {
 }
 
 
-def records(session: Session, owner_id: UUID, scope: str, *, lock=False, portfolio_id=None):
+def records(
+    session: Session,
+    owner_id: UUID,
+    scope: str,
+    *,
+    lock=False,
+    portfolio_id=None,
+    include_ppk=False,
+):
     query = select(Account).where(Account.owner_id == owner_id).order_by(Account.id)
+    if not include_ppk:
+        query = query.where(Account.kind != "PPK")
     if SCOPES[scope] is not None:
         query = query.where(Account.kind.in_(SCOPES[scope]))
     if lock:
@@ -102,13 +113,15 @@ def cached_rates(session: Session, keys):
     }
 
 
-def get_portfolio(session: Session, owner_id: UUID, scope="ALL", portfolio_id=None):
+def get_portfolio(
+    session: Session, owner_id: UUID, scope="ALL", portfolio_id=None, *, include_ppk=False
+):
     from app.application.portfolio_history import record_observations
 
     today = business_today()
     with session.begin(), localcontext(prec=80):
         accounts, securities, bonds = records(
-            session, owner_id, scope, lock=True, portfolio_id=portfolio_id
+            session, owner_id, scope, lock=True, portfolio_id=portfolio_id, include_ppk=include_ppk
         )
         rates = cached_rates(session, fx_keys(securities))
         prices = {}
@@ -176,7 +189,7 @@ def get_portfolio(session: Session, owner_id: UUID, scope="ALL", portfolio_id=No
             )
             native_gain = (
                 native_value + paid - native_cost
-                if native_value is not None and paid is not None
+                if native_value is not None and native_cost is not None and paid is not None
                 else None
             )
             holding = Holding(asset_class, cost_pln, value_pln, paid, earned)
@@ -316,6 +329,32 @@ def get_portfolio(session: Session, owner_id: UUID, scope="ALL", portfolio_id=No
                 bond_nominal_value=money(Decimal("100") * purchase.quantity),
                 bond_terms_source=terms_source,
             )
+        from app.application.ppk import balances, load_profile, snapshot
+
+        if any(account.kind == "PPK" for account in accounts.values()):
+            profile = load_profile(session, owner_id)
+            marks = balances(session, profile.account_id, today)
+            view = snapshot(profile, marks[0] if marks else None)
+            cost = Decimal(view["cost"]) if view["cost"] is not None else None
+            value = Decimal(view["value"]) if view["value"] is not None else None
+            add(
+                profile.account_id,
+                accounts[profile.account_id].name,
+                "PPK",
+                "PLN",
+                cost,
+                value,
+                Decimal(0),
+                cost,
+                value,
+                ([] if value is not None else ["missing_ppk_balance"])
+                + ([] if cost is not None else ["missing_ppk_funding"]),
+                date.fromisoformat(view["observed_on"]) if view["observed_on"] else None,
+                quantity="1",
+                unit_price=None,
+                price_source="PPK_MANUAL",
+                ppk_estimated_cost=not bool(marks and marks[0].employee_paid is not None),
+            )
         record_observations(session, account_holdings, today)
         missing = sorted(fx_keys(securities) - rates.keys())
         return dict(
@@ -333,7 +372,7 @@ def get_portfolio(session: Session, owner_id: UUID, scope="ALL", portfolio_id=No
                     asset_class=key,
                     **summarize([row for row in holdings if row.asset_class == key]),
                 )
-                for key in ("BOND", "ETF", "STOCK", "REIT")
+                for key in ("BOND", "ETF", "STOCK", "REIT", "PPK")
             ],
             bond_requirements=requirement_keys(session, bonds, today),
             missing_fx=[
