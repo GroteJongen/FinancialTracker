@@ -8,7 +8,7 @@ Saldo jest reczne, datowane i niezmienne po zapisie. Do czasu zapisania co najmn
 
 Wplaty pracownika i pracodawcy sa osobno zaokraglane do groszy. Podstawowa stawka pracownika wynosi od 0,5% do 2%, dodatkowa od 0% do 2%, pracodawcy lacznie od 1,5% do 4%. Do oceny obnizonej wplaty sluzy wynagrodzenie z tego PPK oraz pole pozostalego wynagrodzenia. Samo saldo bez pensji jest dozwolone: wartosc jest znana, koszt i wynik pozostaja nieznane.
 
-Wspolne podsumowanie domyslnie pomija PPK. Dopiero include_ppk=true uwzglednia je w wartosci, alokacji, historii i podstawie symulacji portfela. Pozostale filtry nadal dzialaja: PPK nie jest IKE, IKZE ani zwyklym rachunkiem. Wlasna grupa musi zawierac rachunek PPK. Jedno konto jest liczone raz. Wplaty i doplaty sa juz zawarte we wpisanym saldzie, nie doliczamy ich ponownie. Koszt PPK to calosc finansowania, nie tylko potracenia z pensji; zysk inwestycyjny jest roznica salda i finansowania. Ostatnie saldo moze byc starsze niz dzien odczytu — data jest widoczna. Historia nie cofa dzisiejszego salda wstecz ani nie udaje kursow funduszu.
+Wspolne podsumowanie domyslnie pomija PPK. Dopiero include_ppk=true uwzglednia je w wartosci, alokacji, historii i podstawie symulacji. Pozostale filtry nadal dzialaja: PPK nie jest IKE, IKZE ani zwyklym rachunkiem. Wlasna grupa musi zawierac rachunek PPK. Jedno konto jest liczone raz. Wplaty i doplaty sa juz zawarte we wpisanym saldzie, nie doliczamy ich ponownie. Koszt PPK to calosc finansowania, nie tylko potracenia z pensji; zysk inwestycyjny jest roznica salda i finansowania. Ostatnie saldo moze byc starsze niz dzien odczytu — data jest widoczna. Historia nie cofa dzisiejszego salda wstecz ani nie udaje kursow funduszu.
 
 ## Doplaty
 
@@ -51,5 +51,5 @@ Ogolny checkbox podatku na wykresie pozostaje hipotetycznym szacunkiem od zysku 
 - [PFR: prog za 2025](https://www.mojeppk.pl/aktualnosci/doplaty-roczne-PPK-za-2025.html)
 - [PFR: minimum w 2026](https://www.mojeppk.pl/aktualnosci/Nowy_limit_w_PPK_od_2026.html)
 - [PFR: zmiana minimum w lipcu 2023](https://www.mojeppk.pl/aktualnosci/1-lipiec-wzrost-minimalnej-2023.html)
-- [PFR: zmiana minimum w lipcu 2024](https://www.mojeppk.pl/aktualnosci/od-1-lipca-wzrasta-minimalne-0624.html)
+- [PFR: zmiana minimum w lipcu 2024](https://www.mojeppk.pl/aktualnosci/od-1-lipca-wzrasta-minimalne-wynagrodzenie-0624.html)
 - [MF, interpretacja dotyczaca podstawy podatku](https://eureka.mf.gov.pl/informacje/podglad/626102)
