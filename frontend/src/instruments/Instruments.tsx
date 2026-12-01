@@ -7,6 +7,9 @@ import Bonds from '../bonds/Bonds'
 
 const initial = () => ({ name: '', symbol: '', mic: '', currency: 'PLN', isin: '', kind: 'STOCK', quantity: '', unit_price: '', trade_date: todayWarsaw() })
 const kinds: Record<string, string> = { STANDARD: 'Zwykły', IKE: 'IKE', IKZE: 'IKZE' }
+type YahooCandidate = { symbol: string; name: string; exchange: string; mic: string | null; currency: string | null; kind: string }
+type YahooSearch = { term: string; items: YahooCandidate[]; error: string }
+type YahooQuote = { symbol: string; price: string; currency: string; quoted_at: string }
 
 export default function Instruments({ accounts, onAccountsChanged, focus }: { accounts: Account[]; onAccountsChanged: () => void; focus?: { listingId: string; accountId: string } | null }) {
   const [refresh, setRefresh] = useState(0)
@@ -18,12 +21,14 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
   const [createStock, setCreateStock] = useState(false)
   const [createAccount, setCreateAccount] = useState(false)
   const [stockForm, setStockForm] = useState(initial)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [yahooSearch, setYahooSearch] = useState<YahooSearch | null>(null)
   const [accountForm, setAccountForm] = useState({ name: 'Rachunek instrumentu', kind: 'STANDARD', currency: 'PLN' })
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const purchaseSubmission = useRef<{ fingerprint: string; requestId: string } | null>(null)
   const [ledgerBusy, setLedgerBusy] = useState(false)
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
+  const [message, setMessage] = useState<{ text: string; error: boolean; warning?: string } | null>(null)
   const current = catalogue?.version === refresh ? catalogue : null
   const listings = current?.items ?? []
   const listing = listings.find((item) => item.id === listingId) ?? listings[0]
@@ -32,6 +37,24 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
   const draftAccountId = instrumentAccountId || account?.id || ''
   const draftAccount = eligible.find((item) => item.id === draftAccountId)
   const blocked = saving || ledgerBusy
+  const showStockForm = createStock || (!!current && listings.length === 0)
+  const canSearchYahoo = showStockForm && stockForm.kind !== 'BOND'
+
+  useEffect(() => {
+    const term = searchTerm.trim()
+    if (!canSearchYahoo || term.length < 2) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      void request<YahooCandidate[]>('/api/yahoo/search?q=' + encodeURIComponent(term), { signal: controller.signal })
+        .then((items) => setYahooSearch({ term, items, error: '' }))
+        .catch((failure) => {
+          if (!(failure instanceof DOMException && failure.name === 'AbortError')) {
+            setYahooSearch({ term, items: [], error: failure instanceof Error ? failure.message : 'Nie udało się przeszukać Yahoo Finance.' })
+          }
+        })
+    }, 350)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [canSearchYahoo, searchTerm])
 
   useEffect(() => {
     let active = true
@@ -55,11 +78,35 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
     savingRef.current = true; setSaving(true); setMessage(null)
     try {
       if (mode === 'stock') {
+        setMessage({ text: 'Sprawdzam notowanie w Yahoo Finance przed dodaniem instrumentu…', error: false })
         const { quantity: initialQuantity, unit_price: initialUnitPrice, trade_date: initialTradeDate, ...instrumentForm } = stockForm
-        const saved = await request<Listing>('/api/securities', { method: 'POST', body: JSON.stringify({
-          ...instrumentForm, account_id: draftAccountId, name: stockForm.name.trim(), symbol: stockForm.symbol.trim().toUpperCase(),
-          mic: stockForm.mic.trim().toUpperCase(), isin: stockForm.isin.trim().toUpperCase() || null,
-        }) })
+        const yahooSymbol = stockForm.symbol.trim().toUpperCase()
+        const quoteParams = new URLSearchParams({
+          symbol: yahooSymbol,
+          mic: stockForm.mic.trim().toUpperCase(),
+          currency: stockForm.currency,
+          kind: stockForm.kind,
+        })
+        let verifiedQuote: YahooQuote | null = null
+        let yahooWarning = ''
+        try {
+          verifiedQuote = await request<YahooQuote>('/api/yahoo/verify?' + quoteParams.toString())
+        } catch (failure) {
+          yahooWarning = failure instanceof Error ? failure.message : 'Yahoo Finance nie zwróciło notowania.'
+        }
+        const securityData = {
+          ...instrumentForm,
+          account_id: draftAccountId,
+          name: stockForm.name.trim(),
+          symbol: yahooSymbol,
+          mic: stockForm.mic.trim().toUpperCase(),
+          isin: stockForm.isin.trim().toUpperCase() || null,
+          ...(verifiedQuote ? { yahoo_symbol: verifiedQuote.symbol } : {}),
+        }
+        const saved = await request<Listing>('/api/securities', {
+          method: 'POST',
+          body: JSON.stringify(securityData),
+        })
         if (hasPurchase) {
           const purchaseFingerprint = JSON.stringify({
             account_id: draftAccountId, listing_id: saved.id, trade_date: initialTradeDate,
@@ -76,8 +123,17 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
           }) })
         }
         purchaseSubmission.current = null
-        setAccountId(draftAccountId); setListingId(saved.id); setCreateStock(false); setStockForm(initial()); setRefresh((value) => value + 1)
-        setMessage({ text: hasPurchase ? 'Instrument i zakup zostały zapisane w portfelu.' : 'Instrument został zapisany w katalogu. Uzupełnij dane zakupu, aby dodać go do portfela.', error: false })
+        setAccountId(draftAccountId); setListingId(saved.id); setCreateStock(false); setStockForm(initial()); setSearchTerm(''); setYahooSearch(null); setRefresh((value) => value + 1)
+        const savedMessage = hasPurchase
+          ? 'Instrument i zakup zostały zapisane w portfelu.'
+          : 'Instrument został zapisany w katalogu. Uzupełnij dane zakupu, aby dodać go do portfela.'
+        setMessage({
+          text: savedMessage + (verifiedQuote
+            ? ' Notowanie Yahoo zostało potwierdzone i dodane do wykresu.'
+            : ''),
+          error: false,
+          warning: verifiedQuote ? undefined : 'Nie udało się pobrać kursu Yahoo. Instrument zapisano bez mapowania wyceny, więc wykres może pokazywać niepełną wycenę. ' + yahooWarning,
+        })
       } else {
         const saved = await request<Account>('/api/investment-accounts', { method: 'POST', body: JSON.stringify({ ...accountForm, name: accountForm.name.trim() }) })
         setAccountId(saved.id); setInstrumentAccountId(saved.id); setCreateAccount(false); onAccountsChanged()
@@ -91,18 +147,38 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
   return <section id="security-operations" className="purchases-section stocks-section" aria-labelledby="stocks-title">
     <div className="section-heading"><h2 id="stocks-title">Instrumenty</h2><span>KATALOG I POZYCJE</span></div>
     <p className="valuation-note">Wybierz rodzaj aktywa: akcje, ETF, REIT lub obligacje. Formularz dopasuje się do wybranego rodzaju.
-      Dane instrumentu i ceny wpisujesz ręcznie.</p>
+      Instrument możesz znaleźć w Yahoo Finance; cenę zakupu wpisujesz ręcznie.</p>
     <div className="form-actions stock-toolbar">
       <button type="button" className="secondary-button" disabled={blocked} aria-expanded={createStock || listings.length === 0}
         onClick={() => setCreateStock((value) => !value)}>Dodaj instrument</button>
       {stockForm.kind !== 'BOND' && <button type="button" className="secondary-button" disabled={blocked} aria-expanded={createAccount || !account}
         onClick={() => setCreateAccount((value) => !value)}>Dodaj rachunek instrumentu</button>}
     </div>
-    {(createStock || (current && listings.length === 0)) && <div className="purchase-panel stock-catalogue-form">
+    {showStockForm && <div className="purchase-panel stock-catalogue-form">
       <div className="purchase-form-grid"><div className="bond-select-field"><label htmlFor="security-kind">Rodzaj aktywa</label>
         <select id="security-kind" disabled={blocked} value={stockForm.kind} onChange={(event) => { setStockForm({ ...stockForm, kind: event.target.value }); setMessage(null) }}>
           <option value="STOCK">Akcje</option><option value="ETF">ETF</option><option value="REIT">REIT giełdowy</option><option value="BOND">Obligacje</option>
         </select></div></div>
+      {stockForm.kind !== 'BOND' && <div className="yahoo-instrument-search">
+        <label htmlFor="yahoo-instrument-search">Sprawdź instrument w Yahoo Finance po nazwie lub tickerze
+          <input id="yahoo-instrument-search" type="search" minLength={2} maxLength={100} value={searchTerm} placeholder="np. Kęty lub KTY.WA" onChange={(event) => setSearchTerm(event.target.value)} />
+        </label>
+        {yahooSearch?.term === searchTerm.trim() && (yahooSearch.error
+          ? <p role="alert" className="message-error">{yahooSearch.error}</p>
+          : yahooSearch.items.length > 0
+            ? <ul className="yahoo-search-results">{yahooSearch.items.map((item) => <li key={item.symbol + item.exchange}>
+              <span><strong>{item.name}</strong> · {item.symbol} · {item.exchange}{item.currency ? ' · ' + item.currency : ''}</span>
+              <button type="button" className="secondary-button" onClick={() => setStockForm((previous) => ({
+                ...previous,
+                name: item.name,
+                symbol: item.symbol,
+                mic: item.mic ?? previous.mic,
+                currency: item.currency ?? previous.currency,
+                kind: item.kind === 'ETF' ? 'ETF' : previous.kind,
+              }))}>Użyj danych</button>
+            </li>)}</ul>
+            : <p className="form-hint">Brak wyników Yahoo Finance dla „{searchTerm.trim()}”.</p>)}
+      </div>}
       {stockForm.kind === 'BOND' ? <Bonds accounts={accounts} onAccountsChanged={onAccountsChanged} onBusyChange={setLedgerBusy} /> :
         eligible.length === 0 ? <p role="status" aria-label="Wymagany rachunek">Nie masz rachunku dla tego rodzaju instrumentu. Najpierw dodaj rachunek w formularzu poniżej.</p> : <form aria-label="Nowy instrument" noValidate onSubmit={(event) => { void save(event, 'stock') }}>
       <fieldset disabled={blocked}><div className="purchase-form-grid">
@@ -142,6 +218,7 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
       <button className="primary-button" type="submit">Zapisz rachunek instrumentu</button></fieldset>
     </form>}
     {message && <p role={message.error ? 'alert' : 'status'} aria-label="Zapis katalogu instrumentu" className={'purchase-message ' + (message.error ? 'message-error' : 'message-success')}>{message.text}</p>}
+    {message?.warning && <p role="alert" className="purchase-message message-error">{message.warning}</p>}
     {!current && !loadError && <p role="status">Pobieranie katalogu instrumentu…</p>}
     {loadError && <div role="alert"><p>{loadError}</p><button onClick={() => setRefresh((value) => value + 1)}>Ponów odczyt katalogu instrumentu</button></div>}
     {current && listings.length === 0 && <p className="empty-purchases">Katalog instrumentu jest pusty. Dodaj pierwszy instrument.</p>}

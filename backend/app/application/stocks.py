@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import or_, select
@@ -9,7 +10,15 @@ from app.application.purchase_contracts import ListingResponse
 from app.application.purchases import PurchaseError
 from app.application.stock_contracts import InvestmentAccountCreate, StockCreate
 from app.infrastructure.catalog import IUSQ_LISTING_ID
-from app.infrastructure.models import Account, AccountListing, Instrument, Listing, Operation, Owner
+from app.infrastructure.models import (
+    Account,
+    AccountListing,
+    Instrument,
+    Listing,
+    Operation,
+    Owner,
+    YahooListing,
+)
 
 
 def listing_response(listing: Listing, instrument: Instrument, account_ids=()):
@@ -71,6 +80,27 @@ def registered_response(session, owner_id, listing, instrument, account_id):
     )
 
 
+def register_yahoo_symbol(session: Session, listing_id: UUID, symbol: str | None, quote=None):
+    if symbol is None:
+        return
+    now = datetime.now(UTC)
+    row = session.get(YahooListing, listing_id, with_for_update=True)
+    if row is None:
+        row = YahooListing(listing_id=listing_id, symbol=symbol)
+        session.add(row)
+    elif row.symbol != symbol:
+        row.symbol = symbol
+        row.price = row.quoted_at = row.fetched_at = row.attempted_at = row.lease = None
+        row.failed = False
+    if quote is not None:
+        row.price = quote.price
+        row.quoted_at = quote.quoted_at
+        row.fetched_at = now
+        row.attempted_at = now
+        row.lease = None
+        row.failed = False
+
+
 def ensure_owner(session: Session, owner_id: UUID):
     session.execute(
         insert(Owner)
@@ -80,7 +110,7 @@ def ensure_owner(session: Session, owner_id: UUID):
     lock_owner(session, owner_id)
 
 
-def create_stock(session: Session, owner_id: UUID, data: StockCreate):
+def create_stock(session: Session, owner_id: UUID, data: StockCreate, *, yahoo_quote=None):
     kind = getattr(data, "kind", "STOCK")
     account_id = getattr(data, "account_id", None)
     with session.begin():
@@ -117,6 +147,12 @@ def create_stock(session: Session, owner_id: UUID, data: StockCreate):
             listing, instrument = existing
             if instrument.name != data.name or instrument.isin != data.isin:
                 raise PurchaseError("To notowanie już istnieje z innymi danymi spółki.", 409)
+            register_yahoo_symbol(
+                session,
+                listing.id,
+                getattr(data, "yahoo_symbol", None) or getattr(yahoo_quote, "symbol", None),
+                yahoo_quote,
+            )
             return registered_response(session, owner_id, listing, instrument, account_id), False
         instrument = (
             session.scalar(
@@ -154,6 +190,12 @@ def create_stock(session: Session, owner_id: UUID, data: StockCreate):
         )
         session.add(listing)
         session.flush()
+        register_yahoo_symbol(
+            session,
+            listing.id,
+            getattr(data, "yahoo_symbol", None) or getattr(yahoo_quote, "symbol", None),
+            yahoo_quote,
+        )
         return registered_response(session, owner_id, listing, instrument, account_id), True
 
 

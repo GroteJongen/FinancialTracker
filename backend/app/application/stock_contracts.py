@@ -62,3 +62,16 @@ class InvestmentAccountCreate(BaseModel):
 class SecurityCreate(StockCreate):
     account_id: UUID
     kind: Literal["STOCK", "ETF", "REIT"]
+    yahoo_symbol: str | None = None
+
+    @field_validator("yahoo_symbol", mode="before")
+    @classmethod
+    def clean_yahoo_symbol(cls, value: object) -> object:
+        return value.strip().upper() if isinstance(value, str) else value
+
+    @field_validator("yahoo_symbol")
+    @classmethod
+    def valid_yahoo_symbol(cls, value: str | None) -> str | None:
+        if value is not None and not re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,29}", value):
+            raise ValueError("Podaj poprawny symbol notowania Yahoo.")
+        return value
