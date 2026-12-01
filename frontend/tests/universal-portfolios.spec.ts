@@ -27,7 +27,7 @@ test('custom portfolio groups mixed assets, filters IKE and shows the six reques
   await expect(etfRow).toContainText('110,00 PLN')
   await expect(etfRow).toContainText('10,00%')
   await expect(table.getByRole('row').filter({ hasText: reit.name })).toContainText('-10,00%')
-  await expect(portfolio.locator('.portfolio-cards')).toContainText('2\u00a0000,00 PLN')
+  await expect(portfolio.locator('.portfolio-cards:not(.annual-return-metrics)')).toContainText('2\u00a0000,00 PLN')
   await portfolio.getByRole('group', { name: 'Filtr portfela' }).getByRole('button', { name: 'IKE', exact: true }).click()
   await expect(table.getByRole('row')).toHaveCount(2)
   await expect(table).toContainText(reit.name)
