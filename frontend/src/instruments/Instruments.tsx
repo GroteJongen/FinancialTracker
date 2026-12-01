@@ -9,6 +9,7 @@ const initial = () => ({ name: '', symbol: '', mic: '', currency: 'PLN', isin: '
 const kinds: Record<string, string> = { STANDARD: 'Zwykły', IKE: 'IKE', IKZE: 'IKZE' }
 type YahooCandidate = { symbol: string; name: string; exchange: string; mic: string | null; currency: string | null; kind: string }
 type YahooSearch = { term: string; items: YahooCandidate[]; error: string }
+type YahooQuote = { symbol: string; price: string; currency: string; quoted_at: string }
 
 export default function Instruments({ accounts, onAccountsChanged, focus }: { accounts: Account[]; onAccountsChanged: () => void; focus?: { listingId: string; accountId: string } | null }) {
   const [refresh, setRefresh] = useState(0)
@@ -80,11 +81,32 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
         setMessage({ text: 'Sprawdzam notowanie w Yahoo Finance przed dodaniem instrumentu…', error: false })
         const { quantity: initialQuantity, unit_price: initialUnitPrice, trade_date: initialTradeDate, ...instrumentForm } = stockForm
         const yahooSymbol = stockForm.symbol.trim().toUpperCase()
-        const saved = await request<Listing>('/api/securities', { method: 'POST', body: JSON.stringify({
-          ...instrumentForm, account_id: draftAccountId, name: stockForm.name.trim(), symbol: yahooSymbol,
-          mic: stockForm.mic.trim().toUpperCase(), isin: stockForm.isin.trim().toUpperCase() || null,
-          yahoo_symbol: yahooSymbol,
-        }) })
+        const quoteParams = new URLSearchParams({
+          symbol: yahooSymbol,
+          mic: stockForm.mic.trim().toUpperCase(),
+          currency: stockForm.currency,
+          kind: stockForm.kind,
+        })
+        let verifiedQuote: YahooQuote | null = null
+        let yahooWarning = ''
+        try {
+          verifiedQuote = await request<YahooQuote>('/api/yahoo/verify?' + quoteParams.toString())
+        } catch (failure) {
+          yahooWarning = failure instanceof Error ? failure.message : 'Yahoo Finance nie zwróciło notowania.'
+        }
+        const securityData = {
+          ...instrumentForm,
+          account_id: draftAccountId,
+          name: stockForm.name.trim(),
+          symbol: yahooSymbol,
+          mic: stockForm.mic.trim().toUpperCase(),
+          isin: stockForm.isin.trim().toUpperCase() || null,
+          ...(verifiedQuote ? { yahoo_symbol: verifiedQuote.symbol } : {}),
+        }
+        const saved = await request<Listing>('/api/securities', {
+          method: 'POST',
+          body: JSON.stringify(securityData),
+        })
         if (hasPurchase) {
           const purchaseFingerprint = JSON.stringify({
             account_id: draftAccountId, listing_id: saved.id, trade_date: initialTradeDate,
@@ -102,7 +124,15 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
         }
         purchaseSubmission.current = null
         setAccountId(draftAccountId); setListingId(saved.id); setCreateStock(false); setStockForm(initial()); setSearchTerm(''); setYahooSearch(null); setRefresh((value) => value + 1)
-        setMessage({ text: (hasPurchase ? 'Instrument i zakup zostały zapisane w portfelu.' : 'Instrument został zapisany w katalogu. Uzupełnij dane zakupu, aby dodać go do portfela.') + ' Notowanie Yahoo zostało potwierdzone i dodane do wykresu.', error: false })
+        const savedMessage = hasPurchase
+          ? 'Instrument i zakup zostały zapisane w portfelu.'
+          : 'Instrument został zapisany w katalogu. Uzupełnij dane zakupu, aby dodać go do portfela.'
+        setMessage({
+          text: savedMessage + (verifiedQuote
+            ? ' Notowanie Yahoo zostało potwierdzone i dodane do wykresu.'
+            : ' Uwaga: nie udało się pobrać kursu Yahoo. Instrument zapisano bez mapowania wyceny, więc nie będzie uwzględniony w wykresie do czasu skonfigurowania notowania.') + (yahooWarning ? ' ' + yahooWarning : ''),
+          error: !verifiedQuote,
+        })
       } else {
         const saved = await request<Account>('/api/investment-accounts', { method: 'POST', body: JSON.stringify({ ...accountForm, name: accountForm.name.trim() }) })
         setAccountId(saved.id); setInstrumentAccountId(saved.id); setCreateAccount(false); onAccountsChanged()
