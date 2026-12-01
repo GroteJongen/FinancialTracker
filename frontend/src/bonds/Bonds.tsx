@@ -12,12 +12,12 @@ type Bond = {
 }
 type Form = {
   bond_type: BondType; series: string; trade_date: string; quantity: string; unit_price: string
-  interest_mode: string; annual_rate: string; margin: string; source_url: string; reason: string
+  annual_rate: string; margin: string; source_url: string; reason: string
 }
 const terms = { TOS: '3 lata · stałe oprocentowanie', COI: '4 lata · indeksowane inflacją', EDO: '10 lat · indeksowane inflacją' }
 const freshForm = (): Form => ({
   bond_type: 'TOS', series: '', trade_date: todayWarsaw(), quantity: '', unit_price: '100,00',
-  interest_mode: 'CAPITALIZE', annual_rate: '', margin: '', source_url: '', reason: '',
+  annual_rate: '', margin: '', source_url: '', reason: '',
 })
 const normalize = (value: string) => value.trim().replace(',', '.')
 const canonical = (value: string) => {
@@ -123,7 +123,7 @@ function BondLedger({ account, onBusy, disabled }: {
     setForm({
       bond_type: item.bond_type, series: item.series, trade_date: item.trade_date,
       quantity: String(item.quantity), unit_price: item.unit_price, annual_rate: item.annual_rate ?? '',
-      interest_mode: item.interest_mode, margin: item.margin ?? '', source_url: item.source_url ?? '', reason: '',
+      margin: item.margin ?? '', source_url: item.source_url ?? '', reason: '',
     })
     setMessage(null)
   }
@@ -142,7 +142,7 @@ function BondLedger({ account, onBusy, disabled }: {
       setMessage({ text: 'Podaj oprocentowanie roczne: stałe dla TOS lub z pierwszego roku dla COI/EDO.', error: true }); return
     }
     const body = {
-      interest_mode: form.interest_mode, series, trade_date: form.trade_date, quantity: Number(form.quantity.trim()),
+      interest_mode: form.bond_type === 'COI' ? 'PAYOUT' : 'CAPITALIZE', series, trade_date: form.trade_date, quantity: Number(form.quantity.trim()),
       unit_price: normalize(form.unit_price), annual_rate: normalize(form.annual_rate) || null,
       margin: form.bond_type === 'TOS' ? null : normalize(form.margin) || null,
       source_url: form.source_url.trim() || null,
@@ -179,7 +179,7 @@ function BondLedger({ account, onBusy, disabled }: {
       <fieldset disabled={saving || disabled}><div className="purchase-form-grid">
         <div className="bond-select-field"><label htmlFor="bond-type">Rodzaj obligacji</label>
           <select id="bond-type" value={form.bond_type} onChange={(event) => setForm((previous) => ({
-            ...previous, bond_type: event.target.value as BondType, series: '', margin: '', interest_mode: event.target.value === 'COI' ? 'PAYOUT' : 'CAPITALIZE',
+            ...previous, bond_type: event.target.value as BondType, series: '', margin: '',
           }))}>{Object.entries(terms).map(([type, text]) => <option key={type} value={type}>{type} · {text}</option>)}</select></div>
         <label htmlFor="bond-series">Seria obligacji
           <input id="bond-series" required maxLength={7} placeholder="np. TOS1129" value={form.series}
@@ -194,10 +194,17 @@ function BondLedger({ account, onBusy, disabled }: {
           <input id="bond-price" inputMode="decimal" required value={form.unit_price}
             onChange={(event) => field('unit_price', event.target.value)} /></label>
         <div className="bond-select-field"><label htmlFor="bond-interest-mode">Sposób rozliczania odsetek</label>
-          <select id="bond-interest-mode" value={form.interest_mode} onChange={(event) => field('interest_mode', event.target.value)}>
-            <option value="CAPITALIZE" disabled={form.bond_type === 'COI'}>Kapitalizacja co roku (TOS / EDO)</option>
-            <option value="PAYOUT" disabled={form.bond_type !== 'COI'}>Wypłata co roku (COI)</option>
-          </select></div>
+          <select id="bond-interest-mode" value={form.bond_type === 'COI' ? 'PAYOUT' : 'CAPITALIZE'}
+            onChange={(event) => setForm((previous) => {
+              const bondType: BondType = event.target.value === 'PAYOUT' ? 'COI'
+                : previous.bond_type === 'COI' ? 'TOS' : previous.bond_type
+              return { ...previous, bond_type: bondType, series: previous.bond_type === bondType ? previous.series : '',
+                margin: bondType === 'TOS' ? '' : previous.margin }
+            })}>
+            <option value="CAPITALIZE">Kapitalizacja co roku (TOS / EDO)</option>
+            <option value="PAYOUT">Wypłata co roku (COI)</option>
+          </select>
+          <small>Wybór wypłaty ustawi rodzaj obligacji COI.</small></div>
         <label htmlFor="bond-rate">Oprocentowanie roczne (%)
           <input id="bond-rate" inputMode="decimal" value={form.annual_rate} placeholder="Z listu emisyjnego"
             onChange={(event) => field('annual_rate', event.target.value)} /></label>
