@@ -180,7 +180,9 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
     <p className="form-hint">Wartość i wynik są w PLN, cena jednostki w walucie notowania. Do uzupełnienia kursów NBP pokazujemy znane kwoty i wynik w walucie instrumentu z oznaczeniem braku przeliczenia. Dla obligacji cena jednostki to naliczona lub ręcznie podana wartość partii podzielona przez liczbę sztuk. Rachunek jest widoczny w szczegółach aktywa; to samo aktywo na różnych rachunkach ma osobne wiersze.</p>
     </Disclosure>
     {data?.position_count === 0 && <p className="empty-purchases">Brak zakupionych aktywów w wybranym filtrze.</p>}
-    {data && data.positions.length > 0 && <div className="purchase-table-scroll"><table className="purchase-table portfolio-table">
+    {data && data.positions.length > 0 && <>
+      <div className="history-heading"><h3>Zakupione aktywa</h3><span>{data.position_count} pozycji</span></div>
+      <div className="purchase-table-scroll portfolio-assets-scroll" role="region" aria-label="Zakupione aktywa" tabIndex={0}><table className="purchase-table portfolio-table">
       <caption className="sr-only">Wszystkie aktywa wybranego portfela</caption>
       <thead><tr><th>Liczba jednostek</th><th>Nazwa</th><th>Cena jednostki</th><th>Wartość</th><th>Zysk / strata</th><th>Zysk / strata (%)</th></tr></thead>
       <tbody>{data.positions.map((item) => <tr key={item.account_id + '/' + (item.purchase_id ?? item.listing_id)}>
@@ -210,7 +212,8 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
           {item.gain_pln == null && item.native_gain != null && <small>Brak przeliczenia na PLN</small>}</td>
         <td className={(item.gain_percent ?? item.native_gain_percent)?.startsWith('-') ? 'position-loss' : (item.gain_percent ?? item.native_gain_percent) == null ? '' : 'position-gain'}>{(item.gain_percent ?? item.native_gain_percent) == null ? '—' : formatDecimal((item.gain_percent ?? item.native_gain_percent)!, 2) + '%'}
           {item.gain_percent == null && item.native_gain_percent != null && <small>Wynik w {item.currency}</small>}</td>
-      </tr>)}</tbody></table></div>}
+      </tr>)}</tbody></table></div>
+    </>}
 
     <div className="portfolio-chart-panel"><div>
       <h3>Struktura portfela</h3>
