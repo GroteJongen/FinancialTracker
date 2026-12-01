@@ -193,9 +193,18 @@ function BondLedger({ account, onBusy, disabled }: {
         <label htmlFor="bond-price">Cena jednej obligacji (PLN)
           <input id="bond-price" inputMode="decimal" required value={form.unit_price}
             onChange={(event) => field('unit_price', event.target.value)} /></label>
-        <div className="bond-readonly-field"><span>Sposób rozliczania odsetek</span>
-          <output>{form.bond_type === 'COI' ? 'Wypłata co roku (COI)' : 'Kapitalizacja co roku (' + form.bond_type + ')'}</output>
-          <small>Wynika z rodzaju obligacji.</small></div>
+        <div className="bond-select-field"><label htmlFor="bond-interest-mode">Sposób rozliczania odsetek</label>
+          <select id="bond-interest-mode" value={form.bond_type === 'COI' ? 'PAYOUT' : 'CAPITALIZE'}
+            onChange={(event) => setForm((previous) => {
+              const bondType: BondType = event.target.value === 'PAYOUT' ? 'COI'
+                : previous.bond_type === 'COI' ? 'TOS' : previous.bond_type
+              return { ...previous, bond_type: bondType, series: previous.bond_type === bondType ? previous.series : '',
+                margin: bondType === 'TOS' ? '' : previous.margin }
+            })}>
+            <option value="CAPITALIZE">Kapitalizacja co roku (TOS / EDO)</option>
+            <option value="PAYOUT">Wypłata co roku (COI)</option>
+          </select>
+          <small>Wybór wypłaty ustawi rodzaj obligacji COI.</small></div>
         <label htmlFor="bond-rate">Oprocentowanie roczne (%)
           <input id="bond-rate" inputMode="decimal" value={form.annual_rate} placeholder="Z listu emisyjnego"
             onChange={(event) => field('annual_rate', event.target.value)} /></label>
