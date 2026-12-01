@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.application.purchases import PurchaseError, supported_listing
@@ -13,6 +14,16 @@ from app.infrastructure.catalog import IUSQ_LISTING_ID
 from app.infrastructure.models import Account, Instrument, Listing, Operation, YahooListing
 
 COOLDOWN = timedelta(minutes=5)
+
+
+def default_xwar_symbol(listing: Listing, instrument: Instrument) -> str:
+    name = " ".join(instrument.name.casefold().split())
+    if name.startswith("asseco business solutions"):
+        return "ABS.WA"
+    if name.startswith("orlen"):
+        return "PKN.WA"
+    symbol = listing.symbol.upper()
+    return symbol if symbol.endswith(".WA") else f"{symbol}.WA"
 
 
 class MappingCreate(BaseModel):
@@ -86,6 +97,26 @@ def refresh(session: Session, owner_id: UUID):
     # Select only owned holdings, not the user's entire catalogue or another owner's symbols.
     with session.begin():
         held = select(Operation.listing_id).join(Account).where(Account.owner_id == owner_id)
+        unmapped = session.execute(
+            select(Listing, Instrument)
+            .join(Instrument, Instrument.id == Listing.instrument_id)
+            .where(
+                Listing.id.in_(held),
+                Listing.mic == "XWAR",
+                ~select(YahooListing.listing_id)
+                .where(YahooListing.listing_id == Listing.id)
+                .exists(),
+            )
+        )
+        for listing, instrument in unmapped:
+            session.execute(
+                insert(YahooListing)
+                .values(
+                    listing_id=listing.id,
+                    symbol=default_xwar_symbol(listing, instrument),
+                )
+                .on_conflict_do_nothing(index_elements=["listing_id"])
+            )
         rows = list(
             session.execute(
                 select(YahooListing, Listing, Instrument)

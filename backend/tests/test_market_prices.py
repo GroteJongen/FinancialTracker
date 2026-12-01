@@ -236,3 +236,50 @@ def test_old_replica_cannot_replace_newer_quote_and_pre_purchase_is_unpriced(led
         == "outdated"
     )
     assert client.get("/api/portfolio").json()["positions"][0]["native_value"] is None
+
+
+def test_unmapped_warsaw_holdings_receive_verified_yahoo_symbols(ledger, monkeypatch):
+    client, engine, _, account = ledger
+    asseco = client.post(
+        "/api/stocks",
+        json=dict(
+            name="Asseco Business Solutions S.A.",
+            symbol="ABS",
+            mic="XWAR",
+            currency="PLN",
+            isin="PLABS0000018",
+        ),
+    )
+    orlen = client.post(
+        "/api/stocks",
+        json=dict(
+            name="Orlen S.A.",
+            symbol="ORLEN",
+            mic="XWAR",
+            currency="PLN",
+        ),
+    )
+    assert asseco.status_code == 201
+    assert orlen.status_code == 201
+    buy(client, account, asseco.json()["id"], "PLN")
+    buy(client, account, orlen.json()["id"], "PLN")
+
+    calls = []
+
+    def lookup(symbol, mic, currency, kind):
+        calls.append((symbol, mic, currency, kind))
+        return quote(symbol, mic, currency)
+
+    monkeypatch.setattr(yahoo, "lookup", lookup)
+    result = client.post("/api/market-prices/refresh").json()
+
+    assert result == {"updated": 2, "failed": 0, "cooldown_seconds": 300}
+    assert sorted(call[0] for call in calls) == ["ABS.WA", "PKN.WA"]
+    positions = client.get("/api/portfolio").json()["positions"]
+    assert {row["symbol"]: row["native_value"] for row in positions} == {
+        "ABS": "1101.20",
+        "ORLEN": "1101.20",
+    }
+    with Session(engine) as session:
+        symbols = set(session.scalars(select(YahooListing.symbol)))
+    assert {"ABS.WA", "PKN.WA"} <= symbols
