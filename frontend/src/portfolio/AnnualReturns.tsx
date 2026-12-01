@@ -44,7 +44,7 @@ export default function AnnualReturns({ query, version, ready }: { query: string
   }, [ready, data, query, version])
 
   const rows = data?.annual_returns ?? []
-  const selectedYear = rows.some((row) => row.year === year) ? year! : rows.at(-1)?.year
+  const selectedYear = rows.some((row) => row.year === year) ? year! : rows[rows.length - 1]?.year
   const selected = rows.find((row) => row.year === selectedYear)
   const isPartial = !!selected && selected.year === Number(data?.as_of?.slice(0, 4))
   return <section className="annual-return-section" aria-labelledby="annual-return-title">
