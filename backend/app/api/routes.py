@@ -61,6 +61,7 @@ from app.application.stock_contracts import InvestmentAccountCreate, SecurityCre
 from app.application.stocks import catalogue, create_investment_account, create_stock
 from app.application.valuation_contracts import PriceCreate, PriceResponse, ValuationResponse
 from app.application.valuations import create_price, get_valuation
+from app.infrastructure import yahoo
 from app.domain.portfolio_history import simulate
 from app.domain.purchases import business_today
 
@@ -83,6 +84,40 @@ def bond_refresh(
     return refresh_bond_data(
         session, request.app.state.settings.local_owner_id, scope, portfolio_id
     )
+
+
+@router.get("/yahoo/search")
+def yahoo_search(q: str = ""):
+    try:
+        return yahoo.search(q)
+    except yahoo.YahooUnavailable as failure:
+        raise PurchaseError(
+            "Wyszukiwanie Yahoo Finance jest teraz niedostępne. Spróbuj ponownie.",
+            502,
+        ) from failure
+
+
+@router.get("/yahoo/verify")
+def yahoo_verify(
+    symbol: str,
+    mic: str,
+    currency: Literal["PLN", "EUR", "USD"],
+    kind: Literal["STOCK", "ETF", "REIT"],
+):
+    try:
+        quote = yahoo.lookup(symbol.strip().upper(), mic.strip().upper(), currency, kind)
+    except (yahoo.YahooUnavailable, ValueError) as failure:
+        raise PurchaseError(
+            "Nie można pobrać zgodnego notowania Yahoo Finance dla tego tickera, giełdy "
+            "i waluty. Instrument nie został dodany. Sprawdź dane lub wybierz wynik z wyszukiwarki.",
+            422,
+        ) from failure
+    return {
+        "symbol": quote.symbol,
+        "price": format(quote.price, "f"),
+        "currency": quote.currency,
+        "quoted_at": quote.quoted_at.isoformat(),
+    }
 
 
 @router.post("/market-prices/refresh")
