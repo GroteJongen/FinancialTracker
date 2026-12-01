@@ -51,21 +51,22 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
     savingRef.current = true; setSaving(true); setMessage(null)
     try {
       if (mode === 'stock') {
+        const { quantity: initialQuantity, unit_price: initialUnitPrice, trade_date: initialTradeDate, ...instrumentForm } = stockForm
         const saved = await request<Listing>('/api/securities', { method: 'POST', body: JSON.stringify({
-          ...stockForm, account_id: draftAccountId, name: stockForm.name.trim(), symbol: stockForm.symbol.trim().toUpperCase(),
+          ...instrumentForm, account_id: draftAccountId, name: stockForm.name.trim(), symbol: stockForm.symbol.trim().toUpperCase(),
           mic: stockForm.mic.trim().toUpperCase(), isin: stockForm.isin.trim().toUpperCase() || null,
         }) })
         const purchaseFingerprint = JSON.stringify({
-          account_id: draftAccountId, listing_id: saved.id, trade_date: stockForm.trade_date,
-          quantity: stockForm.quantity.trim().replace(',', '.'), unit_price: stockForm.unit_price.trim().replace(',', '.'),
+          account_id: draftAccountId, listing_id: saved.id, trade_date: initialTradeDate,
+          quantity: initialQuantity.trim().replace(',', '.'), unit_price: initialUnitPrice.trim().replace(',', '.'),
           currency: stockForm.currency,
         })
         if (purchaseSubmission.current?.fingerprint !== purchaseFingerprint) {
           purchaseSubmission.current = { fingerprint: purchaseFingerprint, requestId: crypto.randomUUID() }
         }
         await request('/api/accounts/' + draftAccountId + '/purchases', { method: 'POST', body: JSON.stringify({
-          request_id: purchaseSubmission.current.requestId, listing_id: saved.id, trade_date: stockForm.trade_date,
-          quantity: stockForm.quantity.trim().replace(',', '.'), unit_price: stockForm.unit_price.trim().replace(',', '.'),
+          request_id: purchaseSubmission.current.requestId, listing_id: saved.id, trade_date: initialTradeDate,
+          quantity: initialQuantity.trim().replace(',', '.'), unit_price: initialUnitPrice.trim().replace(',', '.'),
           commission: '0', currency: stockForm.currency,
         }) })
         purchaseSubmission.current = null
