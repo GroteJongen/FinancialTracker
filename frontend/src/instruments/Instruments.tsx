@@ -9,7 +9,6 @@ const initial = () => ({ name: '', symbol: '', mic: '', currency: 'PLN', isin: '
 const kinds: Record<string, string> = { STANDARD: 'Zwykły', IKE: 'IKE', IKZE: 'IKZE' }
 type YahooCandidate = { symbol: string; name: string; exchange: string; mic: string | null; currency: string | null; kind: string }
 type YahooSearch = { term: string; items: YahooCandidate[]; error: string }
-type YahooQuote = { symbol: string; price: string; currency: string; quoted_at: string }
 
 export default function Instruments({ accounts, onAccountsChanged, focus }: { accounts: Account[]; onAccountsChanged: () => void; focus?: { listingId: string; accountId: string } | null }) {
   const [refresh, setRefresh] = useState(0)
@@ -76,18 +75,13 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
     savingRef.current = true; setSaving(true); setMessage(null)
     try {
       if (mode === 'stock') {
+        setMessage({ text: 'Sprawdzam notowanie w Yahoo Finance przed dodaniem instrumentu…', error: false })
         const { quantity: initialQuantity, unit_price: initialUnitPrice, trade_date: initialTradeDate, ...instrumentForm } = stockForm
-        const quoteParams = new URLSearchParams({
-          symbol: stockForm.symbol.trim().toUpperCase(),
-          mic: stockForm.mic.trim().toUpperCase(),
-          currency: stockForm.currency,
-          kind: stockForm.kind,
-        })
-        const verifiedQuote = await request<YahooQuote>('/api/yahoo/verify?' + quoteParams.toString())
+        const yahooSymbol = stockForm.symbol.trim().toUpperCase()
         const saved = await request<Listing>('/api/securities', { method: 'POST', body: JSON.stringify({
-          ...instrumentForm, account_id: draftAccountId, name: stockForm.name.trim(), symbol: stockForm.symbol.trim().toUpperCase(),
+          ...instrumentForm, account_id: draftAccountId, name: stockForm.name.trim(), symbol: yahooSymbol,
           mic: stockForm.mic.trim().toUpperCase(), isin: stockForm.isin.trim().toUpperCase() || null,
-          yahoo_symbol: verifiedQuote.symbol,
+          yahoo_symbol: yahooSymbol,
         }) })
         if (hasPurchase) {
           const purchaseFingerprint = JSON.stringify({
@@ -106,7 +100,7 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
         }
         purchaseSubmission.current = null
         setAccountId(draftAccountId); setListingId(saved.id); setCreateStock(false); setStockForm(initial()); setRefresh((value) => value + 1)
-        setMessage({ text: (hasPurchase ? 'Instrument i zakup zostały zapisane w portfelu.' : 'Instrument został zapisany w katalogu. Uzupełnij dane zakupu, aby dodać go do portfela.') + ' Zweryfikowane notowanie Yahoo: ' + verifiedQuote.price + ' ' + verifiedQuote.currency + '.', error: false })
+        setMessage({ text: (hasPurchase ? 'Instrument i zakup zostały zapisane w portfelu.' : 'Instrument został zapisany w katalogu. Uzupełnij dane zakupu, aby dodać go do portfela.') + ' Notowanie Yahoo zostało potwierdzone i dodane do wykresu.', error: false })
       } else {
         const saved = await request<Account>('/api/investment-accounts', { method: 'POST', body: JSON.stringify({ ...accountForm, name: accountForm.name.trim() }) })
         setAccountId(saved.id); setInstrumentAccountId(saved.id); setCreateAccount(false); onAccountsChanged()
