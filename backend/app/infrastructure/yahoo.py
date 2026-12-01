@@ -128,7 +128,10 @@ def search(query: str, *, limit=LIMIT) -> list[dict]:
     try:
         if len(payload) > limit:
             raise ValueError("response size")
-        rows = json.loads(payload).get("quotes", [])
+        document = json.loads(payload)
+        if not isinstance(document, dict):
+            raise ValueError("search document")
+        rows = document.get("quotes", [])
         if not isinstance(rows, list):
             raise ValueError("quotes")
         results = []
@@ -149,7 +152,11 @@ def search(query: str, *, limit=LIMIT) -> list[dict]:
                 None,
             )
             currency = row.get("currency")
-            currency = currency if currency in {"PLN", "EUR", "USD"} else None
+            currency = (
+                currency
+                if isinstance(currency, str) and currency in {"PLN", "EUR", "USD"}
+                else None
+            )
             name = row.get("longname") or row.get("shortname") or symbol
             if not isinstance(name, str):
                 name = symbol
