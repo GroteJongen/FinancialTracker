@@ -93,7 +93,6 @@ def parse(
         raise YahooUnavailable("Yahoo zwrocilo niezgodne lub niepelne dane notowania.") from exc
 
 
-
 @dataclass(frozen=True)
 class SearchResult:
     symbol: str
