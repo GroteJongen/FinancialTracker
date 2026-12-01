@@ -78,6 +78,7 @@ test('actual bond valuation and paid interest are shown without duplicate payout
   await page.request.post(`/api/accounts/${account.id}/bonds`, { data: { request_id: crypto.randomUUID(), series: 'TOS1129', trade_date: '2026-11-10', quantity: 1000, unit_price: '100' } })
   await page.goto('/')
   await page.locator('.operations-panel > summary').click()
+  await portfolio(page).getByRole('button', { name: 'Zakupione aktywa', exact: true }).click()
   const row = portfolio(page).getByRole('row').filter({ hasText: account.name })
   await expect(row).toContainText('Uzupełnij wycenę obligacji')
   await row.getByRole('button', { name: /^Szczegóły aktywa:/ }).click()
