@@ -268,3 +268,50 @@ def history(
         tax_enabled=tax_enabled,
         tax_rate=format(tax_rate, "f"),
     )
+
+
+def annual_returns(points, as_of: date):
+    """Return flow-adjusted calendar-year performance from gross historical points."""
+    by_day = {date.fromisoformat(point["date"]): point for point in points}
+    results = []
+    for year in range(as_of.year - 4, as_of.year + 1):
+        period_start = date(year - 1, 12, 31)
+        period_end = min(date(year, 12, 31), as_of)
+        opening = by_day.get(period_start)
+        closing = by_day.get(period_end)
+        result = dict(
+            year=year,
+            period_start=period_start.isoformat(),
+            period_end=period_end.isoformat(),
+            return_percent=None,
+            gain=None,
+        )
+        if opening is None or closing is None or period_end <= period_start:
+            results.append(result)
+            continue
+        try:
+            opening_value = Decimal(opening["gross_value"])
+            opening_gain = Decimal(opening["gross_gain"])
+            previous_capital = Decimal(opening["capital"])
+            closing_gain = Decimal(closing["gross_gain"])
+            denominator = opening_value
+            period_days = Decimal((period_end - period_start).days)
+            for point in points:
+                day = date.fromisoformat(point["date"])
+                if not period_start < day <= period_end:
+                    continue
+                capital = Decimal(point["capital"])
+                flow = capital - previous_capital
+                remaining_days = Decimal((period_end - day).days)
+                denominator += flow * remaining_days / period_days
+                previous_capital = capital
+            profit = closing_gain - opening_gain
+            if denominator <= 0:
+                results.append(result)
+                continue
+            result["gain"] = money(profit)
+            result["return_percent"] = money(profit / denominator * 100)
+        except (KeyError, TypeError, ValueError, ArithmeticError):
+            pass
+        results.append(result)
+    return results
