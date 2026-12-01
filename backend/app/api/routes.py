@@ -61,9 +61,9 @@ from app.application.stock_contracts import InvestmentAccountCreate, SecurityCre
 from app.application.stocks import catalogue, create_investment_account, create_stock
 from app.application.valuation_contracts import PriceCreate, PriceResponse, ValuationResponse
 from app.application.valuations import create_price, get_valuation
-from app.infrastructure import yahoo
 from app.domain.portfolio_history import simulate
 from app.domain.purchases import business_today
+from app.infrastructure import yahoo
 
 router = APIRouter(prefix="/api")
 PortfolioScope = Literal["ALL", "STANDARD", "IKE", "IKZE", "RETIREMENT"]
@@ -95,29 +95,6 @@ def yahoo_search(q: str = ""):
             "Wyszukiwanie Yahoo Finance jest teraz niedostępne. Spróbuj ponownie.",
             502,
         ) from failure
-
-
-@router.get("/yahoo/verify")
-def yahoo_verify(
-    symbol: str,
-    mic: str,
-    currency: Literal["PLN", "EUR", "USD"],
-    kind: Literal["STOCK", "ETF", "REIT"],
-):
-    try:
-        quote = yahoo.lookup(symbol.strip().upper(), mic.strip().upper(), currency, kind)
-    except (yahoo.YahooUnavailable, ValueError) as failure:
-        raise PurchaseError(
-            "Nie można pobrać zgodnego notowania Yahoo Finance dla tego tickera, giełdy "
-            "i waluty. Instrument nie został dodany. Sprawdź dane lub wybierz wynik z wyszukiwarki.",
-            422,
-        ) from failure
-    return {
-        "symbol": quote.symbol,
-        "price": format(quote.price, "f"),
-        "currency": quote.currency,
-        "quoted_at": quote.quoted_at.isoformat(),
-    }
 
 
 @router.post("/market-prices/refresh")
@@ -174,7 +151,28 @@ def add_security(
     response: Response,
     session: Session = Depends(get_session),
 ):
-    result, created = create_stock(session, request.app.state.settings.local_owner_id, data)
+    quote = None
+    if data.yahoo_symbol:
+        try:
+            quote = yahoo.lookup(
+                data.yahoo_symbol,
+                data.mic,
+                data.currency,
+                data.kind,
+            )
+        except (yahoo.YahooUnavailable, ValueError) as failure:
+            raise PurchaseError(
+                "Nie można pobrać zgodnego notowania Yahoo Finance dla tego tickera, "
+                "giełdy i waluty. Instrument nie został dodany. Sprawdź dane lub wybierz "
+                "wynik z wyszukiwarki.",
+                422,
+            ) from failure
+    result, created = create_stock(
+        session,
+        request.app.state.settings.local_owner_id,
+        data,
+        yahoo_quote=quote,
+    )
     if not created:
         response.status_code = 200
     return result
