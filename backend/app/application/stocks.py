@@ -80,9 +80,7 @@ def registered_response(session, owner_id, listing, instrument, account_id):
     )
 
 
-def register_yahoo_symbol(
-    session: Session, listing_id: UUID, symbol: str | None, quote=None
-):
+def register_yahoo_symbol(session: Session, listing_id: UUID, symbol: str | None, quote=None):
     if symbol is None:
         return
     now = datetime.now(UTC)
