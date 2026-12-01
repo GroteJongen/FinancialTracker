@@ -42,6 +42,7 @@ export default function InvestmentStrategy({ query, ready }: { query: string; re
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [formOpen, setFormOpen] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -86,6 +87,7 @@ export default function InvestmentStrategy({ query, ready }: { query: string; re
         }),
       })
       setMessage('Strategia została zapisana.')
+      setFormOpen(false)
       const result = await request<Summary>('/api/portfolio/strategy?' + query)
       setSummary(result)
       setForm(result.strategy)
@@ -95,9 +97,14 @@ export default function InvestmentStrategy({ query, ready }: { query: string; re
   }
 
   return <section className="strategy-section" aria-labelledby="investment-strategy-title">
-    <div className="section-heading"><h2 id="investment-strategy-title">Strategia inwestycyjna</h2><span>CEL I RÓWNOWAŻENIE</span></div>
+    <div className="section-heading"><h2 id="investment-strategy-title">Strategia inwestycyjna</h2>
+      <button type="button" className="secondary-button strategy-toggle-button" aria-expanded={formOpen}
+        aria-controls="investment-strategy-form" onClick={() => setFormOpen((open) => !open)}>
+        {formOpen ? 'Ukryj formularz' : summary?.strategy.configured ? 'Edytuj strategię' : 'Utwórz strategię'}
+      </button></div>
+    {formOpen && <>
     <p className="form-hint">Ustal docelowy udział akcji, ETF-ów i obligacji. Gdy udział klasy odchyli się od celu o co najmniej 5 punktów procentowych, pokażemy kwotę korekty. REIT-y liczymy razem z akcjami; PPK nie wchodzi do tej struktury.</p>
-    <form className="strategy-form" noValidate onSubmit={(event) => { void save(event) }}>
+    <form id="investment-strategy-form" className="strategy-form" noValidate onSubmit={(event) => { void save(event) }}>
       <fieldset disabled={saving} className="strategy-fieldset">
         <label>Akcje (%)<input type="number" min="0" max="100" step="0.01" value={form.stocks_pct} onChange={(event) => change('stocks_pct', event.target.value)} /></label>
         <label>ETF-y (%)<input type="number" min="0" max="100" step="0.01" value={form.etfs_pct} onChange={(event) => change('etfs_pct', event.target.value)} /></label>
@@ -112,6 +119,7 @@ export default function InvestmentStrategy({ query, ready }: { query: string; re
         <button type="submit" className="primary-button" disabled={saving}>{saving ? 'Zapisywanie…' : summary?.strategy.configured ? 'Zapisz strategię' : 'Utwórz strategię'}</button>
       </fieldset>
     </form>
+    </>}
     {message && <p role="status" className="purchase-message">{message}</p>}
     {error && <p role="alert" className="purchase-message message-error">{error}</p>}
     {summary && <div className="strategy-results">
