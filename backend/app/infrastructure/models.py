@@ -523,3 +523,30 @@ class PpkPeriod(Base):
     employer_rate: Mapped[Decimal] = mapped_column(Numeric(6, 2))
     other_income: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     paused: Mapped[bool]
+
+
+class InvestmentStrategy(Base):
+    __tablename__ = "investment_strategies"
+    __table_args__ = (
+        CheckConstraint(
+            "stocks_pct BETWEEN 0 AND 100 AND etfs_pct BETWEEN 0 AND 100 "
+            "AND bonds_pct BETWEEN 0 AND 100 AND stocks_pct + etfs_pct + bonds_pct = 100",
+            name="ck_investment_strategy_allocation",
+        ),
+        CheckConstraint(
+            "rebalance_mode IN ('SELL_TO_BUY', 'MONTHLY_BUY')",
+            name="ck_investment_strategy_mode",
+        ),
+    )
+
+    owner_id: Mapped[UUID] = mapped_column(
+        ForeignKey("owners.id", ondelete="CASCADE"), primary_key=True
+    )
+    stocks_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("60"))
+    etfs_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("20"))
+    bonds_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("20"))
+    include_bond_interest: Mapped[bool] = mapped_column(default=True)
+    rebalance_mode: Mapped[str] = mapped_column(String(20), default="MONTHLY_BUY")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
