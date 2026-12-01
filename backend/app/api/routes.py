@@ -108,8 +108,7 @@ def yahoo_verify(
         quote = yahoo.lookup(symbol.strip().upper(), mic.strip().upper(), currency, kind)
     except (yahoo.YahooUnavailable, ValueError) as failure:
         raise PurchaseError(
-            "Nie można pobrać zgodnego notowania Yahoo Finance dla tego tickera, "
-            "giełdy i waluty.",
+            "Nie można pobrać zgodnego notowania Yahoo Finance dla tego tickera, giełdy i waluty.",
             422,
         ) from failure
     return {
