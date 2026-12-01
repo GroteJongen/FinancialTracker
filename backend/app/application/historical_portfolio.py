@@ -51,7 +51,7 @@ def sample_dates(session, accounts, start, end, securities, bonds):
                 )
             )
         )
-    first = min(max(start, min(entries, default=start)), date(start.year, 12, 31))
+    first = max(start, min(entries, default=start))
     dates = {first, end}
     dates.update(
         date(year, 12, 31)
