@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { formatDecimal, request } from '../shared/api'
 
@@ -36,13 +36,14 @@ const defaults: StrategyConfig = {
 }
 const money = (value: string) => formatDecimal(value, 2) + ' zł'
 
-export default function InvestmentStrategy({ query, ready }: { query: string; ready: boolean }) {
+export default function InvestmentStrategy({ query, ready, version }: { query: string; ready: boolean; version: number }) {
   const [summary, setSummary] = useState<Summary | null>(null)
   const [form, setForm] = useState<StrategyConfig>(defaults)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [formOpen, setFormOpen] = useState(false)
+  const configQuery = useRef<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -51,14 +52,17 @@ export default function InvestmentStrategy({ query, ready }: { query: string; re
       .then((result) => {
         if (!active) return
         setSummary(result)
-        setForm(result.strategy)
+        if (configQuery.current !== query) {
+          setForm(result.strategy)
+          configQuery.current = query
+        }
         setError('')
       })
       .catch((failure: unknown) => {
         if (active && !(failure instanceof DOMException && failure.name === 'AbortError')) setError('Nie udało się pobrać strategii inwestycyjnej.')
       })
     return () => { active = false; controller.abort() }
-  }, [query])
+  }, [query, version])
 
   function change<K extends keyof StrategyConfig>(key: K, value: StrategyConfig[K]) {
     setForm((current) => ({ ...current, [key]: value }))

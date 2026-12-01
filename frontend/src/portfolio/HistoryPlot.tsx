@@ -6,7 +6,9 @@ export type HistoryPoint = { capital?: string | null; gain_percent?: string | nu
 const cash = (value: string | null) => value == null ? 'Brak danych' : formatDecimal(value, 2) + ' PLN'
 const percent = (value: string | null | undefined) => value == null ? 'Brak danych' : formatDecimal(value, 2) + '%'
 
-export default function HistoryPlot({ points, simulated, taxed = false, capitalLabel = 'Wpłaty', valueLabel }: { points: HistoryPoint[]; simulated: boolean; taxed?: boolean; capitalLabel?: string; valueLabel?: string }) {
+export default function HistoryPlot({ points: sourcePoints, simulated, taxed = false, capitalLabel = 'Wpłaty', valueLabel }: { points: HistoryPoint[]; simulated: boolean; taxed?: boolean; capitalLabel?: string; valueLabel?: string }) {
+  // Render the series in date order so an out-of-order response cannot draw a false final drop.
+  const points = [...sourcePoints].sort((left, right) => left.date.localeCompare(right.date))
   const container = useRef<HTMLDivElement>(null)
   const tooltipId = useId()
   const [width, setWidth] = useState(650)
