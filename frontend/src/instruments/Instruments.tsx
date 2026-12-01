@@ -48,6 +48,10 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
     if (mode === 'stock' && !draftAccount) {
       setMessage({ text: eligible.length ? 'Wybrany rachunek nie istnieje lub jest niedostępny. Wybierz istniejący rachunek.' : 'Najpierw dodaj rachunek, aby zapisać instrument.', error: true }); return
     }
+    const hasPurchase = mode === 'stock' && !!(stockForm.quantity.trim() || stockForm.unit_price.trim())
+    if (hasPurchase && (!stockForm.quantity.trim() || !stockForm.unit_price.trim() || !stockForm.trade_date)) {
+      setMessage({ text: 'Aby zapisać zakup, podaj liczbę jednostek, cenę i datę zakupu.', error: true }); return
+    }
     savingRef.current = true; setSaving(true); setMessage(null)
     try {
       if (mode === 'stock') {
@@ -56,22 +60,24 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
           ...instrumentForm, account_id: draftAccountId, name: stockForm.name.trim(), symbol: stockForm.symbol.trim().toUpperCase(),
           mic: stockForm.mic.trim().toUpperCase(), isin: stockForm.isin.trim().toUpperCase() || null,
         }) })
-        const purchaseFingerprint = JSON.stringify({
-          account_id: draftAccountId, listing_id: saved.id, trade_date: initialTradeDate,
-          quantity: initialQuantity.trim().replace(',', '.'), unit_price: initialUnitPrice.trim().replace(',', '.'),
-          currency: stockForm.currency,
-        })
-        if (purchaseSubmission.current?.fingerprint !== purchaseFingerprint) {
-          purchaseSubmission.current = { fingerprint: purchaseFingerprint, requestId: crypto.randomUUID() }
-        }
-        await request('/api/accounts/' + draftAccountId + '/purchases', { method: 'POST', body: JSON.stringify({
-          request_id: purchaseSubmission.current.requestId, listing_id: saved.id, trade_date: initialTradeDate,
-          quantity: initialQuantity.trim().replace(',', '.'), unit_price: initialUnitPrice.trim().replace(',', '.'),
-          commission: '0', currency: stockForm.currency,
-        }) })
+        if (hasPurchase) {
+          const purchaseFingerprint = JSON.stringify({
+            account_id: draftAccountId, listing_id: saved.id, trade_date: initialTradeDate,
+            quantity: initialQuantity.trim().replace(',', '.'), unit_price: initialUnitPrice.trim().replace(',', '.'),
+            currency: stockForm.currency,
+          })
+          if (purchaseSubmission.current?.fingerprint !== purchaseFingerprint) {
+            purchaseSubmission.current = { fingerprint: purchaseFingerprint, requestId: crypto.randomUUID() }
+          }
+          await request('/api/accounts/' + draftAccountId + '/purchases', { method: 'POST', body: JSON.stringify({
+            request_id: purchaseSubmission.current.requestId, listing_id: saved.id, trade_date: initialTradeDate,
+            quantity: initialQuantity.trim().replace(',', '.'), unit_price: initialUnitPrice.trim().replace(',', '.'),
+            commission: '0', currency: stockForm.currency,
+          }) })
+          }
         purchaseSubmission.current = null
         setAccountId(draftAccountId); setListingId(saved.id); setCreateStock(false); setStockForm(initial()); setRefresh((value) => value + 1)
-        setMessage({ text: 'Instrument i zakup zostały zapisane w portfelu.', error: false })
+        setMessage({ text: hasPurchase ? 'Instrument i zakup zostały zapisane w portfelu.' : 'Instrument został zapisany w katalogu. Uzupełnij dane zakupu, aby dodać go do portfela.', error: false })
       } else {
         const saved = await request<Account>('/api/investment-accounts', { method: 'POST', body: JSON.stringify({ ...accountForm, name: accountForm.name.trim() }) })
         setAccountId(saved.id); setInstrumentAccountId(saved.id); setCreateAccount(false); onAccountsChanged()
@@ -113,12 +119,12 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
             {['PLN', 'EUR', 'USD'].map((currency) => <option key={currency} value={currency}>{currency}</option>)}
           </select></div>
         <label htmlFor="stock-isin">ISIN instrumentu — opcjonalnie<input id="stock-isin" maxLength={12} value={stockForm.isin} onChange={(event) => setStockForm((previous) => ({ ...previous, isin: event.target.value }))} /></label>
-        <label htmlFor="stock-quantity">Liczba zakupionych jednostek<input id="stock-quantity" inputMode="decimal" required placeholder="np. 10" value={stockForm.quantity} onChange={(event) => setStockForm((previous) => ({ ...previous, quantity: event.target.value }))} /></label>
-        <label htmlFor="stock-purchase-price">Cena zakupu jednej jednostki ({stockForm.currency})<input id="stock-purchase-price" inputMode="decimal" required placeholder="np. 100,00" value={stockForm.unit_price} onChange={(event) => setStockForm((previous) => ({ ...previous, unit_price: event.target.value }))} /></label>
-        <label htmlFor="stock-purchase-date">Data zakupu<input id="stock-purchase-date" type="date" required max={todayWarsaw()} value={stockForm.trade_date} onChange={(event) => setStockForm((previous) => ({ ...previous, trade_date: event.target.value }))} /></label>
+        <label htmlFor="stock-quantity">Liczba zakupionych jednostek<input id="stock-quantity" inputMode="decimal" placeholder="np. 10" value={stockForm.quantity} onChange={(event) => setStockForm((previous) => ({ ...previous, quantity: event.target.value }))} /></label>
+        <label htmlFor="stock-purchase-price">Cena zakupu jednej jednostki ({stockForm.currency})<input id="stock-purchase-price" inputMode="decimal" placeholder="np. 100,00" value={stockForm.unit_price} onChange={(event) => setStockForm((previous) => ({ ...previous, unit_price: event.target.value }))} /></label>
+        <label htmlFor="stock-purchase-date">Data zakupu<input id="stock-purchase-date" type="date" max={todayWarsaw()} value={stockForm.trade_date} onChange={(event) => setStockForm((previous) => ({ ...previous, trade_date: event.target.value }))} /></label>
       </div><p className="form-hint">Ticker nie wystarcza do identyfikacji. Podaj giełdę i walutę z potwierdzenia transakcji.</p>
-      <p className="form-hint">Po zapisaniu instrumentu dodamy zakup na wybrany rachunek. Prowizja przy pierwszym zakupie wynosi 0 PLN.</p>
-      <button className="primary-button" type="submit">Zapisz instrument i zakup</button></fieldset>
+      <p className="form-hint">Podaj liczbę jednostek, cenę i datę zakupu, aby utworzyć pozycję portfela. Jeśli pola zakupu zostaną puste, zapiszemy tylko instrument w katalogu. Prowizja przy pierwszym zakupie wynosi 0 PLN.</p>
+      <button className="primary-button" type="submit">Zapisz instrument</button></fieldset>
     </form>}
     </div>}
     {stockForm.kind !== 'BOND' && (createAccount || !account) && <form className="purchase-panel stock-catalogue-form" aria-label="Nowy rachunek instrumentu" noValidate onSubmit={(event) => { void save(event, 'account') }}>
