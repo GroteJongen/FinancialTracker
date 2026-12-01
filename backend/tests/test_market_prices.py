@@ -238,7 +238,6 @@ def test_old_replica_cannot_replace_newer_quote_and_pre_purchase_is_unpriced(led
     assert client.get("/api/portfolio").json()["positions"][0]["native_value"] is None
 
 
-
 def test_unmapped_warsaw_holdings_receive_verified_yahoo_symbols(ledger, monkeypatch):
     client, engine, _, account = ledger
     asseco = client.post(
