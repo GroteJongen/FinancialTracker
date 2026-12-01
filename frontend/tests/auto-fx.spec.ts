@@ -40,6 +40,7 @@ test('NBP outage preserves native value and gain without automatic retry loop', 
   await page.goto('/')
   const section = page.getByRole('region', { name: 'Mój portfel', exact: true })
   await expect(section.getByRole('status', { name: 'Kursy NBP' })).toContainText('nie powiodła się')
+  await section.getByRole('button', { name: 'Zakupione aktywa', exact: true }).click()
   const row = section.getByRole('row').filter({ hasText: 'TEST ETF' })
   await expect(row).toContainText('1\u00a0100,00 EUR')
   await expect(row).toContainText('100,00 EUR')
