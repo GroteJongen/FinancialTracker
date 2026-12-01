@@ -75,3 +75,7 @@
 .strategy-table thead th{color:#5d6b59;font-weight:600}
 .strategy-table .strategy-outside{background:#fffaf0}
 @media(max-width:700px){.strategy-section{padding:16px 12px}.strategy-fieldset{grid-template-columns:1fr 1fr}.strategy-mode{grid-column:span 2}.strategy-fieldset .strategy-toggle{grid-column:span 2}.strategy-table{font-size:12px}.strategy-table th,.strategy-table td{padding:8px}}
+.strategy-toggle-button{flex:none}
+.portfolio-assets-scroll{max-height:480px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.portfolio-assets-scroll .portfolio-table{border-collapse:separate;border-spacing:0}
+.portfolio-assets-scroll .portfolio-table thead th{position:sticky;top:0;z-index:1;background:#fff}
