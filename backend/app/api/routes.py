@@ -97,6 +97,29 @@ def yahoo_search(q: str = ""):
         ) from failure
 
 
+@router.get("/yahoo/verify")
+def yahoo_verify(
+    symbol: str,
+    mic: str,
+    currency: Literal["PLN", "EUR", "USD"],
+    kind: Literal["STOCK", "ETF", "REIT"],
+):
+    try:
+        quote = yahoo.lookup(symbol.strip().upper(), mic.strip().upper(), currency, kind)
+    except (yahoo.YahooUnavailable, ValueError) as failure:
+        raise PurchaseError(
+            "Nie można pobrać zgodnego notowania Yahoo Finance dla tego tickera, "
+            "giełdy i waluty.",
+            422,
+        ) from failure
+    return {
+        "symbol": quote.symbol,
+        "price": format(quote.price, "f"),
+        "currency": quote.currency,
+        "quoted_at": quote.quoted_at.isoformat(),
+    }
+
+
 @router.post("/market-prices/refresh")
 def market_refresh(request: Request, session: Session = Depends(get_session)):
     return refresh_yahoo(session, request.app.state.settings.local_owner_id)
