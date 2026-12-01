@@ -79,3 +79,5 @@
 .portfolio-assets-scroll{max-height:480px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .portfolio-assets-scroll .portfolio-table{border-collapse:separate;border-spacing:0}
 .portfolio-assets-scroll .portfolio-table thead th{position:sticky;top:0;z-index:1;background:#fff}
+
+.delete-entry{color:#a13636}.delete-entry:hover{color:#812828}
