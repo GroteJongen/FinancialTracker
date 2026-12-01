@@ -74,7 +74,7 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
             quantity: initialQuantity.trim().replace(',', '.'), unit_price: initialUnitPrice.trim().replace(',', '.'),
             commission: '0', currency: stockForm.currency,
           }) })
-          }
+        }
         purchaseSubmission.current = null
         setAccountId(draftAccountId); setListingId(saved.id); setCreateStock(false); setStockForm(initial()); setRefresh((value) => value + 1)
         setMessage({ text: hasPurchase ? 'Instrument i zakup zostały zapisane w portfelu.' : 'Instrument został zapisany w katalogu. Uzupełnij dane zakupu, aby dodać go do portfela.', error: false })
