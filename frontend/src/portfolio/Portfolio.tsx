@@ -207,7 +207,6 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
     {data && <Disclosure label={'Zakupione aktywa · ' + data.position_count + ' pozycji'} name="Zakupione aktywa">
           {data?.position_count === 0 && <p className="empty-purchases">Brak zakupionych aktywów w wybranym filtrze.</p>}
           {data && data.positions.length > 0 && <>
-            <div className="history-heading"><h3>Zakupione aktywa</h3><span>{data.position_count} pozycji</span></div>
             <div className="purchase-table-scroll portfolio-assets-scroll" role="region" aria-label="Zakupione aktywa" tabIndex={0}><table className="purchase-table portfolio-table">
             <caption className="sr-only">Wszystkie aktywa wybranego portfela</caption>
             <thead><tr><th>Liczba jednostek</th><th>Nazwa</th><th>Cena jednostki</th><th>Wartość</th><th>Zysk / strata</th><th>Zysk / strata (%)</th></tr></thead>
