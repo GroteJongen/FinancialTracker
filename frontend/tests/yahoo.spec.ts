@@ -26,6 +26,7 @@ test('Yahoo fetch on load and reload updates dashboard and displays both timesta
   await page.goto('/')
   const portfolio = page.locator('.portfolio-section')
   await expect(portfolio.locator('.portfolio-cards')).toContainText('1\u00a0100,00 PLN')
+  await portfolio.getByRole('button', { name: 'Zakupione aktywa', exact: true }).click()
   const row = portfolio.getByRole('row').filter({ hasText: 'Synthetic Yahoo' })
   await expect(row).toContainText('Yahoo Finance')
   await expect(row.getByRole('cell', { name: '110,00 EUR', exact: true })).toBeVisible()
