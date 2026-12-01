@@ -51,8 +51,13 @@ def sample_dates(session, accounts, start, end, securities, bonds):
                 )
             )
         )
-    first = max(start, min(entries, default=start))
+    first = min(max(start, min(entries, default=start)), date(start.year, 12, 31))
     dates = {first, end}
+    dates.update(
+        date(year, 12, 31)
+        for year in range(first.year, end.year + 1)
+        if first <= date(year, 12, 31) <= end
+    )
     for month in range(1, 62):
         day = month_after(first, month)
         if day >= end:
