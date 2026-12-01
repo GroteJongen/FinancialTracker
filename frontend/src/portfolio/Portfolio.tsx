@@ -150,8 +150,21 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
     </div>
     <dl className="portfolio-cards">{cards.map(([label, value]) => <div key={label} className={label === 'Łączny zysk / strata' && totals?.gain?.startsWith('-') ? 'portfolio-loss' : ''}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <AnnualReturns key={scope + '/' + portfolioId} query={query} version={version} ready={!!data} />
-    <InvestmentStrategy key={scope + '/' + portfolioId} query={query} ready={!!data} version={version} />
+    <Disclosure label="Strategia inwestycyjna"><InvestmentStrategy key={scope + '/' + portfolioId} query={query} ready={!!data} version={version} /></Disclosure>
     <PortfolioHistory key={scope + '/' + portfolioId} query={query} version={version} ready={!!data} currentValue={totals?.value ?? null} />
+        <div className="portfolio-chart-panel"><div>
+          <h3>Struktura portfela</h3>
+          <div className="portfolio-filters" role="group" aria-label="Podstawa wykresu">
+            <button type="button" aria-pressed={basis === 'value'} onClick={() => setBasis('value')}>Według wartości</button>
+            <button type="button" aria-pressed={basis === 'cost'} onClick={() => setBasis('cost')}>Według kosztu</button>
+          </div>
+          {allocation.length > 0 ? <ul className="portfolio-legend">{allocation.map((item) => <li key={item.asset_class}>
+            <span className="portfolio-dot" style={{ background: colors[item.asset_class] }} />
+            <span>{labels[item.asset_class]}</span><strong>{formatDecimal(item.percent, 2)}%</strong><span>{amount(item.amount)}</span>
+          </li>)}</ul> : <p className="valuation-note">{data?.position_count === 0 ? 'Dodaj pierwsze aktywa, aby zobaczyć proporcje.' : 'Wykres wymaga kompletu wycen i kursów dla wybranej podstawy.'}</p>}
+        </div>{allocation.length > 0 && <div className="portfolio-pie" role="img"
+          aria-label={'Udziały portfela: ' + allocation.map((item) => labels[item.asset_class] + ' ' + formatDecimal(item.percent, 2) + '%').join(', ')}
+          style={{ background: `conic-gradient(${gradient})` }} />}</div>
     <div className="portfolio-actions"><button type="button" className="text-button" disabled={busy || marketBusy} onClick={() => { setVersion((value) => value + 1); void fetchMarket(); void fetchFx(); if (data?.positions.some((item) => item.asset_class === 'BOND')) void fetchBonds() }}>Odśwież podsumowanie</button>
       <button type="button" className="secondary-button" disabled={busy || fxBusy || !data} onClick={() => { void fetchFx() }}>{fxBusy ? 'Pobieranie NBP…' : 'Pobierz kursy NBP'}</button></div>
     {!data && !error && <p role="status">Pobieranie podsumowania portfela…</p>}
@@ -179,55 +192,6 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
     <p className="form-hint">Odsetki zarobione to suma odsetek narosłych w bieżącym okresie, skapitalizowanych i należnych kuponów od początku inwestycji, także dla TOS. Kwota jest już uwzględniona w łącznym wyniku — nie dodajemy jej ponownie. To wartość brutto, bez podatków i opłat za wcześniejszy wykup; nie oznacza wypłaty na rachunek. Rabat przy zakupie nie jest odsetkami.</p>
     <p className="form-hint">Wartość i wynik są w PLN, cena jednostki w walucie notowania. Do uzupełnienia kursów NBP pokazujemy znane kwoty i wynik w walucie instrumentu z oznaczeniem braku przeliczenia. Dla obligacji cena jednostki to naliczona lub ręcznie podana wartość partii podzielona przez liczbę sztuk. Rachunek jest widoczny w szczegółach aktywa; to samo aktywo na różnych rachunkach ma osobne wiersze.</p>
     </Disclosure>
-    {data?.position_count === 0 && <p className="empty-purchases">Brak zakupionych aktywów w wybranym filtrze.</p>}
-    {data && data.positions.length > 0 && <>
-      <div className="history-heading"><h3>Zakupione aktywa</h3><span>{data.position_count} pozycji</span></div>
-      <div className="purchase-table-scroll portfolio-assets-scroll" role="region" aria-label="Zakupione aktywa" tabIndex={0}><table className="purchase-table portfolio-table">
-      <caption className="sr-only">Wszystkie aktywa wybranego portfela</caption>
-      <thead><tr><th>Liczba jednostek</th><th>Nazwa</th><th>Cena jednostki</th><th>Wartość</th><th>Zysk / strata</th><th>Zysk / strata (%)</th></tr></thead>
-      <tbody>{data.positions.map((item) => <tr key={item.account_id + '/' + (item.purchase_id ?? item.listing_id)}>
-        <td>{item.asset_class === 'PPK' ? '—' : formatDecimal(item.quantity)}</td>
-        <td>{item.listing_id && onOpenAsset ? <button type="button" className="text-button portfolio-asset-name" onClick={() => onOpenAsset(item.listing_id!, item.account_id)}>{item.label}</button> : <strong>{item.label}</strong>}
-          {item.stale_price && <small>Cena starsza niż 4 dni</small>}
-          {item.yahoo?.failed && <small>Ostatnia próba Yahoo nieudana; poprzednia cena zachowana</small>}
-          {item.reasons.map((reason) => <small key={reason}>{reasons[reason]}</small>)}
-          {item.bond_missing_data && <small>{({ missing_bond_rate: 'Brak oprocentowania', missing_bond_margin: 'Brak marży emisji', missing_bond_inflation: 'Brak właściwego wskaźnika inflacji GUS' } as Record<string, string>)[item.bond_missing_data]}</small>}
-          <Disclosure label="Szczegóły" name={'Szczegóły aktywa: ' + item.label + ' — ' + item.account_name}>
-          <small>{labels[item.asset_class]}{item.symbol ? ' · ' + item.symbol : ''}{item.mic ? ' · ' + item.mic : ''}</small>
-          <small>{item.account_name} · {item.account_kind === 'STANDARD' ? 'Zwykły' : item.account_kind}</small>
-          {item.average_cost && <small>Średni koszt jednostki: {formatDecimal(item.average_cost, 2)} {item.currency}</small>}
-          {item.observed_on && <small>Wycena: {formatDate(item.observed_on)}</small>}
-          {item.price_source && <small>{item.price_source === 'PPK_MANUAL' ? 'Ręczne saldo PPK' : item.price_source === 'YAHOO' ? 'Yahoo Finance' : 'Cena ręczna'}</small>}
-          {item.quoted_at && <small>Notowanie: {quoteTime(item.quoted_at)}</small>}
-          {item.price_source === 'YAHOO' && item.fetched_at && <small>Pobrano: {quoteTime(item.fetched_at)}</small>}
-            {item.asset_class === 'BOND' && <small>Odsetki zarobione: {amount(item.earned_interest)}</small>}
-          {item.bond_calculation === 'ACCRUED' && <small>Naliczone brutto · {item.bond_interest_mode === 'PAYOUT' ? 'wypłata co roku' : 'kapitalizacja co roku'}{item.bond_current_rate != null ? ' · ' + formatDecimal(item.bond_current_rate) + '%' : ''}</small>}
-          {item.purchase_id && <button type="button" className="text-button" disabled={busy} onClick={() => setEditing(item.purchase_id!)}>Wycena obligacji</button>}
-            {item.currency !== 'PLN' && item.native_value !== null && <small>Wartość w walucie: {formatDecimal(item.native_value, 2)} {item.currency}</small>}
-          </Disclosure>
-        </td>
-        <td>{item.unit_price == null ? '—' : formatDecimal(item.unit_price, 2) + ' ' + item.currency}</td>
-        <td>{item.asset_class === 'BOND' && item.value_pln == null && item.bond_nominal_value != null ? <>{amount(item.bond_nominal_value)}<small>Sam nominał — bez brakujących odsetek; nie jest pełną wyceną</small></> : item.value_pln == null && item.native_value != null ? formatDecimal(item.native_value, 2) + ' ' + item.currency : amount(item.value_pln)}</td>
-        <td className={(item.gain_pln ?? item.native_gain)?.startsWith('-') ? 'position-loss' : (item.gain_pln ?? item.native_gain) == null ? '' : 'position-gain'}>{item.gain_pln != null ? amount(item.gain_pln) : item.native_gain == null ? '—' : formatDecimal(item.native_gain, 2) + ' ' + item.currency}
-          {item.gain_pln == null && item.native_gain != null && <small>Brak przeliczenia na PLN</small>}</td>
-        <td className={(item.gain_percent ?? item.native_gain_percent)?.startsWith('-') ? 'position-loss' : (item.gain_percent ?? item.native_gain_percent) == null ? '' : 'position-gain'}>{(item.gain_percent ?? item.native_gain_percent) == null ? '—' : formatDecimal((item.gain_percent ?? item.native_gain_percent)!, 2) + '%'}
-          {item.gain_percent == null && item.native_gain_percent != null && <small>Wynik w {item.currency}</small>}</td>
-      </tr>)}</tbody></table></div>
-    </>}
-
-    <div className="portfolio-chart-panel"><div>
-      <h3>Struktura portfela</h3>
-      <div className="portfolio-filters" role="group" aria-label="Podstawa wykresu">
-        <button type="button" aria-pressed={basis === 'value'} onClick={() => setBasis('value')}>Według wartości</button>
-        <button type="button" aria-pressed={basis === 'cost'} onClick={() => setBasis('cost')}>Według kosztu</button>
-      </div>
-      {allocation.length > 0 ? <ul className="portfolio-legend">{allocation.map((item) => <li key={item.asset_class}>
-        <span className="portfolio-dot" style={{ background: colors[item.asset_class] }} />
-        <span>{labels[item.asset_class]}</span><strong>{formatDecimal(item.percent, 2)}%</strong><span>{amount(item.amount)}</span>
-      </li>)}</ul> : <p className="valuation-note">{data?.position_count === 0 ? 'Dodaj pierwsze aktywa, aby zobaczyć proporcje.' : 'Wykres wymaga kompletu wycen i kursów dla wybranej podstawy.'}</p>}
-    </div>{allocation.length > 0 && <div className="portfolio-pie" role="img"
-      aria-label={'Udziały portfela: ' + allocation.map((item) => labels[item.asset_class] + ' ' + formatDecimal(item.percent, 2) + '%').join(', ')}
-      style={{ background: `conic-gradient(${gradient})` }} />}</div>
     {bond && <BondMark key={bond.purchase_id + ':' + bond.purchase_revision + ':' + bond.mark_id} position={bond} onBusy={setBusy}
       onSaved={() => { setEditing(null); setMessage('Wycena obligacji została zapisana.') }} onCancel={() => setEditing(null)} />}
     {bondData && bondData.positions.some((item) => item.listing_id) && <details className="portfolio-fx"><summary>Automatyczne kursy Yahoo Finance</summary>
@@ -240,6 +204,43 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
         <thead><tr><th>Waluta</th><th>Dla dnia</th><th>Data tabeli</th><th>PLN / jednostkę</th><th>Tabela NBP</th></tr></thead>
         <tbody>{data.fx_rates.map((rate) => <tr key={rate.currency + rate.requested_on}><td>{rate.currency}</td><td>{formatDate(rate.requested_on)}</td><td>{formatDate(rate.effective_on)}</td><td>{formatDecimal(rate.rate)}</td><td>{rate.table_number}</td></tr>)}</tbody>
       </table></div></details>}
+    <Disclosure label={data ? 'Zakupione aktywa · ' + data.position_count + ' pozycji' : 'Zakupione aktywa'} name="Zakupione aktywa">
+      {!data && <p role="status">Ładowanie zakupionych aktywów…</p>}
+          {data?.position_count === 0 && <p className="empty-purchases">Brak zakupionych aktywów w wybranym filtrze.</p>}
+          {data && data.positions.length > 0 && <>
+            <div className="purchase-table-scroll portfolio-assets-scroll" role="region" aria-label="Zakupione aktywa" tabIndex={0}><table className="purchase-table portfolio-table">
+            <caption className="sr-only">Wszystkie aktywa wybranego portfela</caption>
+            <thead><tr><th>Liczba jednostek</th><th>Nazwa</th><th>Cena jednostki</th><th>Wartość</th><th>Zysk / strata</th><th>Zysk / strata (%)</th></tr></thead>
+            <tbody>{data.positions.map((item) => <tr key={item.account_id + '/' + (item.purchase_id ?? item.listing_id)}>
+              <td>{item.asset_class === 'PPK' ? '—' : formatDecimal(item.quantity)}</td>
+              <td>{item.listing_id && onOpenAsset ? <button type="button" className="text-button portfolio-asset-name" onClick={() => onOpenAsset(item.listing_id!, item.account_id)}>{item.label}</button> : <strong>{item.label}</strong>}
+                {item.stale_price && <small>Cena starsza niż 4 dni</small>}
+                {item.yahoo?.failed && <small>Ostatnia próba Yahoo nieudana; poprzednia cena zachowana</small>}
+                {item.reasons.map((reason) => <small key={reason}>{reasons[reason]}</small>)}
+                {item.bond_missing_data && <small>{({ missing_bond_rate: 'Brak oprocentowania', missing_bond_margin: 'Brak marży emisji', missing_bond_inflation: 'Brak właściwego wskaźnika inflacji GUS' } as Record<string, string>)[item.bond_missing_data]}</small>}
+                <Disclosure label="Szczegóły" name={'Szczegóły aktywa: ' + item.label + ' — ' + item.account_name}>
+                <small>{labels[item.asset_class]}{item.symbol ? ' · ' + item.symbol : ''}{item.mic ? ' · ' + item.mic : ''}</small>
+                <small>{item.account_name} · {item.account_kind === 'STANDARD' ? 'Zwykły' : item.account_kind}</small>
+                {item.average_cost && <small>Średni koszt jednostki: {formatDecimal(item.average_cost, 2)} {item.currency}</small>}
+                {item.observed_on && <small>Wycena: {formatDate(item.observed_on)}</small>}
+                {item.price_source && <small>{item.price_source === 'PPK_MANUAL' ? 'Ręczne saldo PPK' : item.price_source === 'YAHOO' ? 'Yahoo Finance' : 'Cena ręczna'}</small>}
+                {item.quoted_at && <small>Notowanie: {quoteTime(item.quoted_at)}</small>}
+                {item.price_source === 'YAHOO' && item.fetched_at && <small>Pobrano: {quoteTime(item.fetched_at)}</small>}
+                  {item.asset_class === 'BOND' && <small>Odsetki zarobione: {amount(item.earned_interest)}</small>}
+                {item.bond_calculation === 'ACCRUED' && <small>Naliczone brutto · {item.bond_interest_mode === 'PAYOUT' ? 'wypłata co roku' : 'kapitalizacja co roku'}{item.bond_current_rate != null ? ' · ' + formatDecimal(item.bond_current_rate) + '%' : ''}</small>}
+                {item.purchase_id && <button type="button" className="text-button" disabled={busy} onClick={() => setEditing(item.purchase_id!)}>Wycena obligacji</button>}
+                  {item.currency !== 'PLN' && item.native_value !== null && <small>Wartość w walucie: {formatDecimal(item.native_value, 2)} {item.currency}</small>}
+                </Disclosure>
+              </td>
+              <td>{item.unit_price == null ? '—' : formatDecimal(item.unit_price, 2) + ' ' + item.currency}</td>
+              <td>{item.asset_class === 'BOND' && item.value_pln == null && item.bond_nominal_value != null ? <>{amount(item.bond_nominal_value)}<small>Sam nominał — bez brakujących odsetek; nie jest pełną wyceną</small></> : item.value_pln == null && item.native_value != null ? formatDecimal(item.native_value, 2) + ' ' + item.currency : amount(item.value_pln)}</td>
+              <td className={(item.gain_pln ?? item.native_gain)?.startsWith('-') ? 'position-loss' : (item.gain_pln ?? item.native_gain) == null ? '' : 'position-gain'}>{item.gain_pln != null ? amount(item.gain_pln) : item.native_gain == null ? '—' : formatDecimal(item.native_gain, 2) + ' ' + item.currency}
+                {item.gain_pln == null && item.native_gain != null && <small>Brak przeliczenia na PLN</small>}</td>
+              <td className={(item.gain_percent ?? item.native_gain_percent)?.startsWith('-') ? 'position-loss' : (item.gain_percent ?? item.native_gain_percent) == null ? '' : 'position-gain'}>{(item.gain_percent ?? item.native_gain_percent) == null ? '—' : formatDecimal((item.gain_percent ?? item.native_gain_percent)!, 2) + '%'}
+                {item.gain_percent == null && item.native_gain_percent != null && <small>Wynik w {item.currency}</small>}</td>
+            </tr>)}</tbody></table></div>
+          </>}
+    </Disclosure>
   </section>
 }
 

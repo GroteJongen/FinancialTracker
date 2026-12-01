@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatDecimal, request } from '../shared/api'
 import { refreshHistory } from './historyData'
+import Disclosure from './Disclosure'
 
 type AnnualReturn = { year: number; period_start: string; period_end: string; return_percent: string | null; gain: string | null }
 type AnnualHistory = { annual_returns?: AnnualReturn[]; as_of?: string; history_requirements?: number }
@@ -61,7 +62,9 @@ export default function AnnualReturns({ query, version, ready }: { query: string
       </dl>
       {selected?.return_percent == null && <p role="status" className="valuation-note">Nie ma kompletu wycen na początku i końcu wybranego okresu.</p>}
     </div>}
-    {refreshMessage && <p role="status" className="valuation-note">{refreshMessage}</p>}
-    <p className="form-hint">Stopa roczna jest liczona metodą Modified Dietz, która koryguje wynik o czas i wielkość wpłat lub zmian kapitału. Bieżący rok obejmuje okres do ostatniej wyceny. Pełna stopa zwrotu portfela powyżej pozostaje wynikiem od początku inwestycji.</p>
+    <Disclosure label="Szczegóły historycznych wycen i obliczeń">
+      {refreshMessage && <p role="status" className="valuation-note">{refreshMessage}</p>}
+          <p className="form-hint">Stopa roczna jest liczona metodą Modified Dietz, która koryguje wynik o czas i wielkość wpłat lub zmian kapitału. Bieżący rok obejmuje okres do ostatniej wyceny. Pełna stopa zwrotu portfela powyżej pozostaje wynikiem od początku inwestycji.</p>
+    </Disclosure>
   </section>
 }

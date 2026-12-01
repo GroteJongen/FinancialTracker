@@ -64,6 +64,7 @@ test('actual stock price update refreshes portfolio without a page reload', asyn
   await page.request.post(`/api/accounts/${account.id}/prices`, { data: { request_id: crypto.randomUUID(), listing_id: listing.id, currency: 'PLN', observed_on: '2026-11-20', price: '110' } })
   await page.goto('/')
   await page.locator('.operations-panel > summary').click()
+  await portfolio(page).getByRole('button', { name: 'Zakupione aktywa', exact: true }).click()
   const row = portfolio(page).getByRole('row').filter({ hasText: account.name })
   await expect(row).toContainText('1\u00a0100,00 PLN')
   await page.request.post(`/api/accounts/${account.id}/prices`, { data: { request_id: crypto.randomUUID(), listing_id: listing.id, currency: 'PLN', observed_on: '2026-11-21', price: '120' } })
@@ -77,6 +78,7 @@ test('actual bond valuation and paid interest are shown without duplicate payout
   await page.request.post(`/api/accounts/${account.id}/bonds`, { data: { request_id: crypto.randomUUID(), series: 'TOS1129', trade_date: '2026-11-10', quantity: 1000, unit_price: '100' } })
   await page.goto('/')
   await page.locator('.operations-panel > summary').click()
+  await portfolio(page).getByRole('button', { name: 'Zakupione aktywa', exact: true }).click()
   const row = portfolio(page).getByRole('row').filter({ hasText: account.name })
   await expect(row).toContainText('Uzupełnij wycenę obligacji')
   await row.getByRole('button', { name: /^Szczegóły aktywa:/ }).click()
@@ -90,6 +92,7 @@ test('actual bond valuation and paid interest are shown without duplicate payout
   await expect(form).toHaveCount(0)
   await page.reload()
   await page.locator('.operations-panel > summary').click()
+  await portfolio(page).getByRole('button', { name: 'Zakupione aktywa', exact: true }).click()
   await expect(row).toContainText('10\u00a0000,00 PLN')
 })
 
