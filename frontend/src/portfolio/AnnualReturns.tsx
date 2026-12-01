@@ -32,7 +32,7 @@ export default function AnnualReturns({ query, version, ready }: { query: string
     tried.current.add(attemptKey)
     let active = true
     setRefreshMessage('Uzupełnianie historycznych wycen potrzebnych do rocznych wyników…')
-    void refreshHistory(query + '&years=5')
+    void refreshHistory(query + '&years=5', (remaining) => setRefreshMessage('Pobieranie historii — pozostało danych: ' + remaining + '.'))
       .then((result) => {
         if (active) setRefreshMessage(result.failed || result.remaining
           ? 'Część historycznych wycen jest niedostępna. Brakujących danych nie zastępujemy bieżącą ceną.'
