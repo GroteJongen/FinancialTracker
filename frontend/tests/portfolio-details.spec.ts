@@ -49,6 +49,7 @@ test('portfolio notes and each asset details are collapsed, accessible by keyboa
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.reload()
   await expect(info).toHaveAttribute('aria-expanded', 'false')
+  await section.getByRole('button', { name: 'Zakupione aktywa', exact: true }).click()
   await expect(bondButton).toHaveAttribute('aria-expanded', 'false')
 })
 
