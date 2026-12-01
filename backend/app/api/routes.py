@@ -1,3 +1,4 @@
+# ruff: noqa: I001
 from collections.abc import Generator
 from decimal import Decimal
 from typing import Literal
@@ -5,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -30,10 +31,9 @@ from app.application.history_contracts import (
     ContributionCancel,
     ContributionCreate,
     SimulationInput,
-)
-from app.application.history_contracts import (
     amount as chart_amount,
 )
+from app.application.investment_strategy import get_strategy_summary, save_strategy
 from app.application.market_prices import MappingCreate, configure
 from app.application.market_prices import refresh as refresh_yahoo
 from app.application.portfolio import get_portfolio, refresh_fx, save_bond_valuation
@@ -64,6 +64,22 @@ from app.application.valuations import create_price, get_valuation
 from app.domain.portfolio_history import simulate
 from app.domain.purchases import business_today
 from app.infrastructure import yahoo
+
+
+class InvestmentStrategyInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    stocks_pct: Decimal = Field(ge=0, le=100, decimal_places=2)
+    etfs_pct: Decimal = Field(ge=0, le=100, decimal_places=2)
+    bonds_pct: Decimal = Field(ge=0, le=100, decimal_places=2)
+    include_bond_interest: bool
+    rebalance_mode: Literal["SELL_TO_BUY", "MONTHLY_BUY"]
+
+    @model_validator(mode="after")
+    def allocation_sums_to_100(self):
+        if self.stocks_pct + self.etfs_pct + self.bonds_pct != Decimal("100"):
+            raise ValueError("Udziały akcji, ETF-ów i obligacji muszą sumować się do 100%.")
+        return self
+
 
 router = APIRouter(prefix="/api")
 PortfolioScope = Literal["ALL", "STANDARD", "IKE", "IKZE", "RETIREMENT"]
@@ -215,6 +231,35 @@ def portfolio(
         portfolio_id,
         include_ppk=include_ppk,
     )
+
+
+@router.get("/portfolio/strategy")
+def portfolio_strategy(
+    request: Request,
+    include_ppk: bool = False,
+    scope: PortfolioScope = "ALL",
+    portfolio_id: UUID | None = None,
+    session: Session = Depends(get_session),
+):
+    return get_strategy_summary(
+        session,
+        request.app.state.settings.local_owner_id,
+        scope,
+        portfolio_id,
+        include_ppk=include_ppk,
+    )
+
+
+@router.put("/portfolio/strategy")
+def portfolio_strategy_save(
+    data: InvestmentStrategyInput,
+    request: Request,
+    session: Session = Depends(get_session),
+):
+    try:
+        return save_strategy(session, request.app.state.settings.local_owner_id, data)
+    except ValueError as failure:
+        raise PurchaseError(str(failure), 422) from failure
 
 
 @router.get("/portfolio/export.xlsx")

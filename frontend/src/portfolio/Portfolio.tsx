@@ -6,6 +6,7 @@ import YahooMapping from './YahooMapping'
 import PortfolioPicker from './PortfolioPicker'
 import PortfolioHistory from './PortfolioHistory'
 import AnnualReturns from './AnnualReturns'
+import InvestmentStrategy from './InvestmentStrategy'
 import Disclosure from './Disclosure'
 import type { Account } from '../shared/api'
 import type { FormEvent } from 'react'
@@ -149,6 +150,7 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
     </div>
     <dl className="portfolio-cards">{cards.map(([label, value]) => <div key={label} className={label === 'Łączny zysk / strata' && totals?.gain?.startsWith('-') ? 'portfolio-loss' : ''}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <AnnualReturns key={scope + '/' + portfolioId} query={query} version={version} ready={!!data} />
+    <InvestmentStrategy key={scope + '/' + portfolioId} query={query} ready={!!data} />
     <PortfolioHistory key={scope + '/' + portfolioId} query={query} version={version} ready={!!data} currentValue={totals?.value ?? null} />
     <div className="portfolio-actions"><button type="button" className="text-button" disabled={busy || marketBusy} onClick={() => { setVersion((value) => value + 1); void fetchMarket(); void fetchFx(); if (data?.positions.some((item) => item.asset_class === 'BOND')) void fetchBonds() }}>Odśwież podsumowanie</button>
       <button type="button" className="secondary-button" disabled={busy || fxBusy || !data} onClick={() => { void fetchFx() }}>{fxBusy ? 'Pobieranie NBP…' : 'Pobierz kursy NBP'}</button></div>
