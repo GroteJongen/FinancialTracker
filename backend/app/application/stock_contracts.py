@@ -72,6 +72,6 @@ class SecurityCreate(StockCreate):
     @field_validator("yahoo_symbol")
     @classmethod
     def valid_yahoo_symbol(cls, value: str | None) -> str | None:
-        if value is not None and not re.fullmatch(r"[A-Z0-9][A-Z0-9.\\-]{0,29}", value):
+        if value is not None and not re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,29}", value):
             raise ValueError("Podaj poprawny symbol notowania Yahoo.")
         return value
