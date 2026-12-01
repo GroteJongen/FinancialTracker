@@ -57,6 +57,23 @@ export default function PurchaseHistory({ accountId, accountName, listing, onBus
     } finally { savingRef.current = false; setSaving(false); onBusy(false) }
   }
 
+  async function remove(item: Purchase) {
+    if (savingRef.current || disabled || !current) return
+    const prompt = `Czy usunąć zakup ${listing.symbol} z dnia ${formatDate(item.trade_date)}? Usunięcie cofnie tę pozycję z historii i podsumowania i nie można go cofnąć.`
+    if (!window.confirm(prompt)) return
+    savingRef.current = true; setSaving(true); onBusy(true); setMessage(null)
+    try {
+      await request<{ deleted: boolean }>(`/api/accounts/${accountId}/purchases/${item.id}`, { method: 'DELETE' })
+      if (editing?.id === item.id) setEditing(null)
+      if (auditId === item.id) setAuditId(null)
+      setMessage({ text: 'Zakup instrumentu został usunięty.', error: false })
+      setRefresh((value) => value + 1)
+    } catch (failure) {
+      setMessage({ text: failure instanceof Error ? failure.message : 'Nie udało się usunąć zakupu.', error: true })
+      if (failure instanceof ApiError && failure.status === 409) setRefresh((value) => value + 1)
+    } finally { savingRef.current = false; setSaving(false); onBusy(false) }
+  }
+
   const needle = searchable(query)
   const purchases = (current?.purchases ?? []).filter((item) => !needle || [
     listing.name, listing.symbol, listing.isin ?? '', accountName, item.trade_date, formatDate(item.trade_date),
@@ -89,6 +106,7 @@ export default function PurchaseHistory({ accountId, accountName, listing, onBus
         <td>{formatDecimal(item.unit_price, 2)}</td><td>{formatDecimal(item.commission, 2)}</td><td>{formatDecimal(item.cost, 2)}</td><td className="row-actions">
           <button className="text-button" type="button" disabled={blocked} onClick={() => edit(item)}>Popraw instrument</button>
           <button className="text-button" type="button" disabled={blocked} aria-expanded={auditId === item.id} onClick={() => setAuditId((previous) => previous === item.id ? null : item.id)}>Zmiany instrumentu</button>
+          <button className="text-button delete-entry" type="button" disabled={blocked} onClick={() => { void remove(item) }}>Usuń wpis</button>
         </td></tr>)}</tbody></table></div>
     <p className="form-hint">Koszt zakupu obejmuje liczbę jednostek × cenę jednostki oraz prowizję.</p>
     {editing && <form aria-label="Korekta zakupu instrumentu" noValidate onSubmit={(event) => { void save(event) }}>
