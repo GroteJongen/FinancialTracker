@@ -253,7 +253,12 @@ def test_unmapped_warsaw_holdings_receive_verified_yahoo_symbols(ledger, monkeyp
     )
     orlen = client.post(
         "/api/stocks",
-        json=dict(name="Orlen S.A.", symbol="ORLEN", mic="XWAR", currency="PLN"),
+        json=dict(
+            name="Orlen S.A.",
+            symbol="ORLEN",
+            mic="XWAR",
+            currency="PLN",
+        ),
     )
     assert asseco.status_code == 201
     assert orlen.status_code == 201
