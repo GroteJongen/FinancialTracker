@@ -2,7 +2,7 @@ import hashlib
 import json
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.application.purchase_contracts import PurchaseCorrection, PurchaseCreate, PurchaseResponse
@@ -217,6 +217,20 @@ def correct_purchase(
         add_audit_event(session, operation, details, owner_id, before=before, reason=data.reason)
         instrument = session.get(Instrument, listing.instrument_id)
         return response(operation, details, listing, instrument)
+
+
+def delete_purchase(session: Session, owner_id: UUID, account_id: UUID, purchase_id: UUID):
+    with session.begin():
+        owned_account(session, account_id, owner_id, lock=True)
+        operation, _, _, _ = find_purchase(session, account_id, purchase_id, lock=True)
+        session.execute(delete(AuditEvent).where(AuditEvent.operation_id == operation.id))
+        session.execute(delete(PurchaseDetails).where(PurchaseDetails.operation_id == operation.id))
+        session.execute(
+            delete(Operation).where(
+                Operation.id == operation.id, Operation.account_id == account_id
+            )
+        )
+    return {"deleted": True}
 
 
 def get_purchases(session: Session, owner_id: UUID, account_id: UUID):
