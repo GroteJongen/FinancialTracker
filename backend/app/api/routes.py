@@ -23,6 +23,7 @@ from app.application.bonds import (
     correct_bond_purchase,
     create_bond_account,
     create_bond_purchase,
+    delete_bond_purchase,
     get_bond_audit,
     get_bond_purchases,
 )
@@ -54,6 +55,7 @@ from app.application.purchases import (
     PurchaseError,
     correct_purchase,
     create_purchase,
+    delete_purchase,
     get_audit,
     get_purchases,
 )
@@ -418,6 +420,18 @@ def edit_purchase(
     )
 
 
+@router.delete("/accounts/{account_id}/purchases/{purchase_id}")
+def remove_purchase(
+    account_id: UUID,
+    purchase_id: UUID,
+    request: Request,
+    session: Session = Depends(get_session),
+):
+    return delete_purchase(
+        session, request.app.state.settings.local_owner_id, account_id, purchase_id
+    )
+
+
 @router.get(
     "/accounts/{account_id}/purchases/{purchase_id}/audit", response_model=list[AuditResponse]
 )
@@ -500,6 +514,15 @@ def edit_bond(
 ):
     return correct_bond_purchase(
         session, request.app.state.settings.local_owner_id, account_id, purchase_id, data
+    )
+
+
+@router.delete("/accounts/{account_id}/bonds/{purchase_id}")
+def remove_bond(
+    account_id: UUID, purchase_id: UUID, request: Request, session: Session = Depends(get_session)
+):
+    return delete_bond_purchase(
+        session, request.app.state.settings.local_owner_id, account_id, purchase_id
     )
 
 
