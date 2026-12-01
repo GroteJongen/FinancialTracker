@@ -168,6 +168,23 @@ function BondLedger({ account, onBusy, disabled }: {
     } finally { savingRef.current = false; setSaving(false); onBusy(false) }
   }
 
+  async function remove(item: Bond) {
+    if (savingRef.current || disabled) return
+    const prompt = `Czy usunąć zakup obligacji ${item.series} z dnia ${formatDate(item.trade_date)}? Usunięcie cofnie tę pozycję z historii i podsumowania oraz skasuje jej wyceny i historię zmian. Nie można go cofnąć.`
+    if (!window.confirm(prompt)) return
+    savingRef.current = true; setSaving(true); onBusy(true); setMessage(null)
+    try {
+      await request<{ deleted: boolean }>(`/api/accounts/${account.id}/bonds/${item.id}`, { method: 'DELETE' })
+      setItems((previous) => previous.filter((entry) => entry.id !== item.id))
+      if (editing?.id === item.id) reset()
+      if (auditId === item.id) setAuditId(null)
+      setMessage({ text: 'Zakup obligacji został usunięty.', error: false })
+    } catch (failure) {
+      setMessage({ text: failure instanceof Error ? failure.message : 'Nie udało się usunąć obligacji.', error: true })
+      if (failure instanceof ApiError && failure.status === 409) setRetry((value) => value + 1)
+    } finally { savingRef.current = false; setSaving(false); onBusy(false) }
+  }
+
   if (!loaded) return <div className="purchase-panel">{loadError
     ? <div role="alert"><p>{loadError}</p><button onClick={() => setRetry((value) => value + 1)}>Ponów odczyt obligacji</button></div>
     : <p role="status">Pobieranie obligacji…</p>}</div>
@@ -238,7 +255,8 @@ function BondLedger({ account, onBusy, disabled }: {
             {item.source_url && <><br /><a className="text-button" href={item.source_url} target="_blank" rel="noopener noreferrer">Dokument emisji</a></>}</td>
           <td className="row-actions"><button type="button" className="text-button" disabled={saving || disabled} onClick={() => edit(item)}>Popraw obligacje</button>
             <button type="button" className="text-button" disabled={saving || disabled} aria-expanded={auditId === item.id}
-              onClick={() => setAuditId((previous) => previous === item.id ? null : item.id)}>Zmiany obligacji</button></td>
+              onClick={() => setAuditId((previous) => previous === item.id ? null : item.id)}>Zmiany obligacji</button>
+            <button type="button" className="text-button delete-entry" disabled={saving || disabled} onClick={() => { void remove(item) }}>Usuń wpis</button></td>
         </tr>)}</tbody></table></div>}
     {auditId && <BondHistory key={auditId + ':' + items.find((item) => item.id === auditId)?.revision} accountId={account.id} purchaseId={auditId} />}
   </div>
