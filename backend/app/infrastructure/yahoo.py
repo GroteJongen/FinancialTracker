@@ -93,6 +93,83 @@ def parse(
         raise YahooUnavailable("Yahoo zwrocilo niezgodne lub niepelne dane notowania.") from exc
 
 
+
+@dataclass(frozen=True)
+class SearchResult:
+    symbol: str
+    name: str
+    exchange: str
+    mic: str | None
+    currency: str | None
+    kind: str
+
+
+def search(query: str, *, limit=LIMIT) -> list[dict]:
+    query = query.strip()
+    if len(query) < 2:
+        return []
+    if len(query) > 100:
+        raise YahooUnavailable("Wpisz maksymalnie 100 znaków wyszukiwania.")
+    url = "https://query1.finance.yahoo.com/v1/finance/search?q=" + quote(query, safe="")
+    request = Request(
+        url + "&quotesCount=12&newsCount=0&enableFuzzyQuery=true",
+        headers={
+            "User-Agent": "FinancialTracker/0.1 (personal portfolio)",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urlopen(request, timeout=4) as response:
+            if response.geturl() != request.full_url:
+                raise YahooUnavailable("Nieoczekiwane przekierowanie Yahoo.")
+            payload = response.read(limit + 1)
+    except (URLError, TimeoutError, OSError, HTTPException) as exc:
+        raise YahooUnavailable("Yahoo jest niedostepne lub ogranicza liczbe zapytan.") from exc
+    try:
+        if len(payload) > limit:
+            raise ValueError("response size")
+        rows = json.loads(payload).get("quotes", [])
+        if not isinstance(rows, list):
+            raise ValueError("quotes")
+        results = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            symbol, quote_type = row.get("symbol"), row.get("quoteType")
+            if quote_type not in {"EQUITY", "ETF"} or not isinstance(symbol, str):
+                continue
+            try:
+                symbol = symbol_text(symbol)
+            except ValueError:
+                continue
+            exchange = row.get("exchange")
+            exchange = exchange if isinstance(exchange, str) else ""
+            mic = next(
+                (code for code, (exchanges, _) in MARKETS.items() if exchange in exchanges),
+                None,
+            )
+            currency = row.get("currency")
+            currency = currency if currency in {"PLN", "EUR", "USD"} else None
+            name = row.get("longname") or row.get("shortname") or symbol
+            if not isinstance(name, str):
+                name = symbol
+            results.append(
+                SearchResult(
+                    symbol=symbol,
+                    name=name[:200],
+                    exchange=str(row.get("exchDisp") or exchange)[:80],
+                    mic=mic,
+                    currency=currency,
+                    kind="ETF" if quote_type == "ETF" else "STOCK",
+                ).__dict__
+            )
+            if len(results) >= 12:
+                break
+        return results
+    except (KeyError, TypeError, ValueError, UnicodeDecodeError) as exc:
+        raise YahooUnavailable("Yahoo zwrocilo niezgodne dane wyszukiwania.") from exc
+
+
 def lookup(symbol: str, mic: str, currency: str, kind: str) -> Quote:
     symbol_text(symbol)
     if mic not in MARKETS:
