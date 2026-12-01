@@ -3,7 +3,7 @@ import json
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -16,7 +16,14 @@ from app.application.bond_contracts import (
 )
 from app.application.purchases import PurchaseError, owned_account
 from app.domain.bonds import BOND_TERMS, purchase_cost
-from app.infrastructure.models import Account, BondAuditEvent, BondIssue, BondPurchase, Owner
+from app.infrastructure.models import (
+    Account,
+    BondAuditEvent,
+    BondIssue,
+    BondPurchase,
+    BondValuation,
+    Owner,
+)
 
 
 def create_bond_account(session: Session, owner_id: UUID, data: BondAccountCreate):
@@ -210,6 +217,20 @@ def correct_bond_purchase(
         session.refresh(purchase)
         audit(session, purchase, issue, owner_id, before=before, reason=data.reason)
         return response(purchase, issue)
+
+
+def delete_bond_purchase(session: Session, owner_id: UUID, account_id: UUID, purchase_id: UUID):
+    with session.begin():
+        bond_account(session, account_id, owner_id, lock=True)
+        purchase, _ = find_purchase(session, account_id, purchase_id)
+        session.execute(delete(BondAuditEvent).where(BondAuditEvent.purchase_id == purchase.id))
+        session.execute(delete(BondValuation).where(BondValuation.purchase_id == purchase.id))
+        session.execute(
+            delete(BondPurchase).where(
+                BondPurchase.id == purchase.id, BondPurchase.account_id == account_id
+            )
+        )
+    return {"deleted": True}
 
 
 def get_bond_purchases(session: Session, owner_id: UUID, account_id: UUID):
