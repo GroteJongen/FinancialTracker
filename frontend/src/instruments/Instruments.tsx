@@ -28,7 +28,7 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
   const savingRef = useRef(false)
   const purchaseSubmission = useRef<{ fingerprint: string; requestId: string } | null>(null)
   const [ledgerBusy, setLedgerBusy] = useState(false)
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
+  const [message, setMessage] = useState<{ text: string; error: boolean; warning?: string } | null>(null)
   const current = catalogue?.version === refresh ? catalogue : null
   const listings = current?.items ?? []
   const listing = listings.find((item) => item.id === listingId) ?? listings[0]
@@ -130,8 +130,9 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
         setMessage({
           text: savedMessage + (verifiedQuote
             ? ' Notowanie Yahoo zostało potwierdzone i dodane do wykresu.'
-            : ' Uwaga: nie udało się pobrać kursu Yahoo. Instrument zapisano bez mapowania wyceny, więc nie będzie uwzględniony w wykresie do czasu skonfigurowania notowania.') + (yahooWarning ? ' ' + yahooWarning : ''),
-          error: !verifiedQuote,
+            : ''),
+          error: false,
+          warning: verifiedQuote ? undefined : 'Nie udało się pobrać kursu Yahoo. Instrument zapisano bez mapowania wyceny, więc wykres może pokazywać niepełną wycenę. ' + yahooWarning,
         })
       } else {
         const saved = await request<Account>('/api/investment-accounts', { method: 'POST', body: JSON.stringify({ ...accountForm, name: accountForm.name.trim() }) })
@@ -217,6 +218,7 @@ export default function Instruments({ accounts, onAccountsChanged, focus }: { ac
       <button className="primary-button" type="submit">Zapisz rachunek instrumentu</button></fieldset>
     </form>}
     {message && <p role={message.error ? 'alert' : 'status'} aria-label="Zapis katalogu instrumentu" className={'purchase-message ' + (message.error ? 'message-error' : 'message-success')}>{message.text}</p>}
+    {message?.warning && <p role="alert" className="purchase-message message-error">{message.warning}</p>}
     {!current && !loadError && <p role="status">Pobieranie katalogu instrumentu…</p>}
     {loadError && <div role="alert"><p>{loadError}</p><button onClick={() => setRefresh((value) => value + 1)}>Ponów odczyt katalogu instrumentu</button></div>}
     {current && listings.length === 0 && <p className="empty-purchases">Katalog instrumentu jest pusty. Dodaj pierwszy instrument.</p>}
