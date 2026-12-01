@@ -14,6 +14,7 @@ from app.application.purchases import PurchaseError, owned_account
 from app.domain.portfolio_history import (
     Observation,
     acquisition_cost,
+    annual_returns,
     history,
     month_after,
     observation_amounts,
@@ -202,6 +203,7 @@ def get_history(
             force_cost=bool(profile),
         )
         return result | dict(
+            annual_returns=annual_returns(result["points"], today),
             history_requirements=requirements,
             as_of=today.isoformat(),
             accounts=[
