@@ -50,3 +50,12 @@
 
 .annual-return-section{margin:18px 0;padding:20px;background:#f8faf3;border:1px solid #dce4d2;border-radius:9px}.annual-return-section .section-heading{margin:0 0 14px}.annual-return-content>label{display:flex;align-items:center;gap:12px;font-size:12px}.annual-return-content select{border:1px solid #ccd6c4;border-radius:6px;padding:9px;background:#fff;color:inherit;font:inherit}.annual-return-metrics{margin:14px 0 8px}
 @media(max-width:640px){.annual-return-section{padding:16px 12px}.annual-return-content>label{justify-content:space-between}.annual-return-content select{max-width:60%}}
+
+.yahoo-instrument-search{margin:12px 0 16px;padding:14px;border:1px solid #dce5d8;border-radius:8px;background:#fbfcfa}
+.yahoo-instrument-search>label{display:flex;flex-direction:column;gap:7px;max-width:560px;font-size:13px;color:#51604f}
+.yahoo-instrument-search input{box-sizing:border-box;width:100%;min-height:42px;padding:9px 11px;border:1px solid #ccd6c4;border-radius:7px;background:#fff;color:inherit;font:inherit}
+.yahoo-search-results{display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.yahoo-search-results li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid #e6ebe3;font-size:13px}
+.yahoo-search-results li span{min-width:0}
+.yahoo-search-results li .secondary-button{flex:none}
+@media(max-width:640px){.yahoo-search-results li{align-items:flex-start;flex-direction:column}.yahoo-search-results li .secondary-button{align-self:flex-start}}
