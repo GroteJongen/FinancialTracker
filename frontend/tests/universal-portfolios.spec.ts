@@ -20,6 +20,7 @@ test('custom portfolio groups mixed assets, filters IKE and shows the six reques
   await form.getByRole('checkbox', { name: new RegExp(ike.name) }).check()
   await form.getByRole('button', { name: 'Zapisz portfel', exact: true }).click()
   await expect(form).toHaveCount(0)
+  await portfolio.getByRole('button', { name: 'Zakupione aktywa', exact: true }).click()
   const table = portfolio.getByRole('table', { name: 'Wszystkie aktywa wybranego portfela' })
   await expect(table.getByRole('columnheader')).toHaveText(['Liczba jednostek', 'Nazwa', 'Cena jednostki', 'Wartość', 'Zysk / strata', 'Zysk / strata (%)'])
   await expect(table.getByRole('row')).toHaveCount(3)
