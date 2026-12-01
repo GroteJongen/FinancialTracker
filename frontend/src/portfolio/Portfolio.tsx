@@ -204,7 +204,8 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
         <thead><tr><th>Waluta</th><th>Dla dnia</th><th>Data tabeli</th><th>PLN / jednostkę</th><th>Tabela NBP</th></tr></thead>
         <tbody>{data.fx_rates.map((rate) => <tr key={rate.currency + rate.requested_on}><td>{rate.currency}</td><td>{formatDate(rate.requested_on)}</td><td>{formatDate(rate.effective_on)}</td><td>{formatDecimal(rate.rate)}</td><td>{rate.table_number}</td></tr>)}</tbody>
       </table></div></details>}
-    {data && <Disclosure label={'Zakupione aktywa · ' + data.position_count + ' pozycji'} name="Zakupione aktywa">
+    <Disclosure label={data ? 'Zakupione aktywa · ' + data.position_count + ' pozycji' : 'Zakupione aktywa'} name="Zakupione aktywa">
+      {!data && <p role="status">Ładowanie zakupionych aktywów…</p>}
           {data?.position_count === 0 && <p className="empty-purchases">Brak zakupionych aktywów w wybranym filtrze.</p>}
           {data && data.positions.length > 0 && <>
             <div className="purchase-table-scroll portfolio-assets-scroll" role="region" aria-label="Zakupione aktywa" tabIndex={0}><table className="purchase-table portfolio-table">
@@ -239,7 +240,7 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
                 {item.gain_percent == null && item.native_gain_percent != null && <small>Wynik w {item.currency}</small>}</td>
             </tr>)}</tbody></table></div>
           </>}
-    </Disclosure>}
+    </Disclosure>
   </section>
 }
 
