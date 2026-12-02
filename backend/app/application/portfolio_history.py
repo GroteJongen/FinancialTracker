@@ -51,7 +51,9 @@ def invalidated_observations(rows, securities, bonds, flows, bond_events):
         events_by_purchase[event.purchase_id].append(event)
 
     for purchase, _ in bonds:
-        changes_by_account[purchase.account_id].append((purchase.trade_date, purchase.created_at))
+        changes_by_account[purchase.account_id].append(
+            (purchase.trade_date, purchase.created_at)
+        )
         for event in events_by_purchase[purchase.id]:
             for version in (event.before, event.after):
                 if version and version.get("trade_date"):
@@ -65,7 +67,10 @@ def invalidated_observations(rows, securities, bonds, flows, bond_events):
     return {
         (str(row.account_id), row.observed_on)
         for row in rows
-        if any(
+        if row.cost is None
+        or row.value is None
+        or row.income is None
+        or any(
             trade_date <= row.observed_on and changed_at > row.recorded_at
             for trade_date, changed_at in changes_by_account[row.account_id]
         )
