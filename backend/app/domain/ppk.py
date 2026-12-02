@@ -150,6 +150,52 @@ def funding(profile, day):
         )
 
 
+def investment_value(profile, day, annual_rate, mark=None):
+    """Project dated contributions to today with an effective annual PPK scenario rate."""
+    if not annual_rate.is_finite() or annual_rate <= D("-100") or annual_rate > D("100"):
+        raise ValueError("Roczna stopa zwrotu musi być większa od -100% i nie większa niż 100%.")
+    with localcontext(prec=80):
+        initial = D(mark.value) if mark is not None else D(0)
+        start = mark.observed_on if mark is not None else None
+        monthly_factor = (D(1) + annual_rate / 100) ** (D(1) / 12)
+        value = initial * monthly_factor ** months_elapsed(start, day) if start else D(0)
+        for index in range(1200):
+            paid_on = month_after(profile.first_payment_on, index)
+            if paid_on > day:
+                break
+            if mark is not None and paid_on <= start:
+                continue
+            settings = max(
+                (row for row in getattr(profile, "schedule", ()) if row.effective_from <= paid_on),
+                key=lambda row: row.effective_from,
+                default=profile,
+            )
+            if settings.paused:
+                continue
+            if settings.salary is None:
+                return None
+            employee = cents(
+                settings.salary * (settings.employee_rate + settings.employee_extra) / 100
+            )
+            employer = cents(settings.salary * settings.employer_rate / 100)
+            value += (employee + employer) * monthly_factor ** months_elapsed(paid_on, day)
+        for bonus in funding(profile, day)["bonuses"]:
+            received = date.fromisoformat(bonus["received_on"])
+            if mark is not None and received <= start:
+                continue
+            value += D(bonus["amount"]) * monthly_factor ** months_elapsed(received, day)
+        return cents(value)
+
+
+def months_elapsed(start, end):
+    if start is None or end <= start:
+        return 0
+    count = (end.year - start.year) * 12 + end.month - start.month
+    if month_after(start, count) > end:
+        count -= 1
+    return max(0, count)
+
+
 def withdrawal(
     value, employee_paid, employer_paid, state_paid, *, employer_value=None, state_value=None
 ):
