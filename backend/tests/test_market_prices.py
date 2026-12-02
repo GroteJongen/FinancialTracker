@@ -295,7 +295,6 @@ def test_unmapped_warsaw_holdings_receive_verified_yahoo_symbols(ledger, monkeyp
     assert {"ABS.WA", "PKN.WA"} <= symbols
 
 
-
 def test_unpriced_listing_does_not_hide_other_holdings_or_history(ledger, monkeypatch):
     client, _, _, account = ledger
     first = client.post(
