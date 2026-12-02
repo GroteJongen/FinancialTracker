@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import Disclosure from './Disclosure'
 import { formatDate, formatDecimal, request, todayWarsaw } from '../shared/api'
@@ -8,66 +8,14 @@ type Period = Rates & { effective_from: string }
 type Config = Rates & { name: string; expected_revision: number; started_on: string; first_payment_on: string; periods: Period[]; bonus_mode: 'ESTIMATE' | 'CONFIRMED'; welcome_elsewhere: boolean; welcome_on: string | null; annual_bonuses: { year: number; received_on: string }[]; retirement_started: boolean }
 type Funding = { employee: string | null; employer: string | null; state: string; total: string | null; invalid_reduced_years: number[]; bonuses: { kind: string; year: number | null; received_on: string; amount: string }[] }
 type Withdrawal = { net: string; zus: string; tax: string; state_return: string; allocation: string }
-type Ppk = { account_id: string; config: Config; estimated_funding: Funding; snapshot: { value: string | null; cost: string | null; gain: string | null; observed_on: string | null; withdrawal: Withdrawal | null; estimated?: boolean; source?: 'MANUAL' | 'CONTRIBUTIONS_ESTIMATE' }; balances: { id: string; observed_on: string; value: string }[] }
+type ReturnProfile = 'AGGRESSIVE' | 'BALANCED' | 'CONSERVATIVE'
+type ReturnScenario = { annual_rate: string; base: string; projected: string; gain: string } | null
+type Ppk = { account_id: string; config: Config; estimated_funding: Funding; snapshot: { value: string | null; cost: string | null; gain: string | null; observed_on: string | null; withdrawal: Withdrawal | null; estimated?: boolean; source?: 'MANUAL' | 'CONTRIBUTIONS_ESTIMATE' }; return_scenarios?: Record<ReturnProfile, ReturnScenario>; balances: { id: string; observed_on: string; value: string }[] }
 const cash = (v: string | null | undefined) => v == null ? 'Brak danych' : formatDecimal(v, 2) + ' PLN'
 const decimal = (v: string) => v.trim().replace(',', '.')
 const baseRates: Rates = { salary: null, employee_rate: '2', employee_extra: '0', employer_rate: '1.5', other_income: '0', paused: false }
 const initial = (): Config => ({ ...baseRates, name: 'Moje PPK', expected_revision: 0, started_on: todayWarsaw(), first_payment_on: todayWarsaw(), periods: [], bonus_mode: 'ESTIMATE', welcome_elsewhere: false, welcome_on: null, annual_bonuses: [], retirement_started: false })
 const ratesBody = (r: Rates) => ({ ...r, salary: r.salary?.trim() ? decimal(r.salary) : null, employee_rate: decimal(r.employee_rate), employee_extra: decimal(r.employee_extra), employer_rate: decimal(r.employer_rate), other_income: decimal(r.other_income) })
-type ReturnProfile = 'AGGRESSIVE' | 'BALANCED' | 'CONSERVATIVE'
-const returnProfiles: Record<ReturnProfile, { label: string; rate: number }> = {
-  AGGRESSIVE: { label: 'Agresywna · FZD 2050–2065', rate: 13.4 },
-  BALANCED: { label: 'Zbalansowana · FZD 2035–2045', rate: 11.5 },
-  CONSERVATIVE: { label: 'Konserwatywna · FZD 2020–2030', rate: 6.8 },
-}
-const dateUtc = (day: string) => new Date(day + 'T00:00:00Z')
-function monthlyDate(first: string, index: number) {
-  const base = dateUtc(first)
-  const monthIndex = base.getUTCMonth() + index
-  const year = base.getUTCFullYear() + Math.floor(monthIndex / 12)
-  const month = (monthIndex % 12 + 12) % 12
-  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
-  return new Date(Date.UTC(year, month, Math.min(base.getUTCDate(), lastDay)))
-}
-function grow(value: number, annualRate: number, from: Date, until: Date) {
-  const days = Math.max(0, (until.getTime() - from.getTime()) / 86400000)
-  return value * Math.pow(1 + annualRate / 100, days / 365.2425)
-}
-function simulatePpkValue(data: Ppk, annualRate: number): number | null {
-  const today = dateUtc(todayWarsaw())
-  const manual = data.snapshot.source === 'MANUAL' && !data.snapshot.estimated
-  const observedOn = data.snapshot.observed_on
-  const initial = Number(data.snapshot.value)
-  if (!Number.isFinite(initial) || !data.snapshot.value || (manual && !observedOn)) return null
-  let value = manual ? grow(initial, annualRate, dateUtc(observedOn!), today) : 0
-  const markDay = manual ? observedOn! : ''
-  const periods = [...data.config.periods].sort((a, b) => a.effective_from.localeCompare(b.effective_from))
-  for (let month = 0; month < 1200; month++) {
-    const paidOn = monthlyDate(data.config.first_payment_on, month)
-    if (paidOn > today) break
-    const paidDate = paidOn.toISOString().slice(0, 10)
-    if (manual && paidDate <= markDay) continue
-    const settings = [...periods].reverse().find((period) => period.effective_from <= paidDate) ?? data.config
-    if (settings.paused) continue
-    if (settings.salary == null || settings.salary.trim() === '') return null
-    const salary = Number(decimal(settings.salary))
-    const employeeRate = Number(decimal(settings.employee_rate)) + Number(decimal(settings.employee_extra))
-    const employerRate = Number(decimal(settings.employer_rate))
-    if (![salary, employeeRate, employerRate].every(Number.isFinite)) return null
-    const employee = Math.round(salary * employeeRate) / 100
-    const employer = Math.round(salary * employerRate) / 100
-    value += grow(employee + employer, annualRate, paidOn, today)
-  }
-  for (const bonus of data.estimated_funding.bonuses) {
-    const received = dateUtc(bonus.received_on)
-    if (received <= today && (!manual || bonus.received_on > markDay)) {
-      value += grow(Number(bonus.amount), annualRate, received, today)
-    }
-  }
-  return Math.round(value * 100) / 100
-}
-
-
 export default function PpkPanel({ included, onInclude, onChanged }: { included: boolean; onInclude: (value: boolean) => void; onChanged: () => void }) {
   const [data, setData] = useState<Ppk | null>(null)
   const [ready, setReady] = useState(false)
@@ -117,8 +65,8 @@ export default function PpkPanel({ included, onInclude, onChanged }: { included:
     finally { lock.current = false; setBusy(false) }
   }
   const w = data?.snapshot.withdrawal
-  const returnSimulation = useMemo(() => data ? { base: simulatePpkValue(data, 0), projected: simulatePpkValue(data, returnProfiles[returnProfile].rate) } : null, [data, returnProfile])
-  const canSimulateReturn = returnSimulation?.base != null && returnSimulation.projected != null
+  const returnSimulation = data?.return_scenarios?.[returnProfile] ?? null
+  const canSimulateReturn = returnSimulation !== null
   return <section className="ppk-panel" aria-label="PPK">
     <div className="section-heading"><h2>PPK</h2><span>PRACOWNICZY PLAN KAPITAŁOWY</span></div>
     <label className="ppk-checkbox"><input type="checkbox" checked={included} disabled={!canInclude} onChange={(e) => onInclude(e.target.checked)} />Uwzględnij PPK w portfelu i na wykresie</label>
@@ -154,11 +102,11 @@ export default function PpkPanel({ included, onInclude, onChanged }: { included:
             <option value="CONSERVATIVE">Konserwatywna · FZD 2020–2030 · 6,8% rocznie</option>
           </select></label>
           <dl className="ppk-metrics ppk-return-metrics" aria-label="Symulacja potencjalnego zwrotu z wpłat">
-            <div><dt>Wartość z potencjalnym zwrotem</dt><dd>{cash(returnSimulation.projected!.toFixed(2))}</dd></div>
-            <div><dt>Szacowany zysk z inwestowania</dt><dd>{cash((returnSimulation.projected! - returnSimulation.base!).toFixed(2))}</dd></div>
-            <div><dt>Przyjęta stopa roczna</dt><dd>{formatDecimal(returnProfiles[returnProfile].rate, 1)}%</dd></div>
+            <div><dt>Wartość z potencjalnym zwrotem</dt><dd>{cash(returnSimulation!.projected)}</dd></div>
+            <div><dt>Szacowany zysk z inwestowania</dt><dd>{cash(returnSimulation!.gain)}</dd></div>
+            <div><dt>Przyjęta stopa roczna</dt><dd>{formatDecimal(returnSimulation!.annual_rate, 1)}%</dd></div>
           </dl>
-          <p className="form-hint">To osobna symulacja do dziś na podstawie dat wpłat oraz dopłat. Nie zapisuje nowego salda, nie zmienia wykresu portfela ani symulacji zwrotu przed 60. rokiem życia. Stopy to annualizowane średnie wyników funduszy PPK z pięciu lat, według stanu na 30.11.2026; przyszłe wyniki mogą być niższe lub ujemne. FZD o dalszej dacie docelowej zwykle mają większy udział akcji, a ryzyko zmniejsza się w miarę zbliżania się do 60. roku życia.</p>
+          <p className="form-hint">To osobna symulacja liczona przez backend z datami wpłat i dopłat oraz kwotami zaokrąglonymi do groszy. Nie zapisuje nowego salda, nie zmienia wykresu portfela ani symulacji zwrotu przed 60. rokiem życia. Stopy to annualizowane średnie wyników funduszy PPK z pięciu lat, według stanu na 30.11.2026; przyszłe wyniki mogą być niższe lub ujemne. FZD o dalszej dacie docelowej zwykle mają większy udział akcji, a ryzyko zmniejsza się w miarę zbliżania się do 60. roku życia.</p>
           <a href="https://www.bankier.pl/ppk/srednie-stopy-zwrotu" target="_blank" rel="noreferrer">Wyniki PPK</a> · <a href="https://www.mojeppk.pl/poznaj-ppk" target="_blank" rel="noreferrer">Jak zmienia się strategia funduszu</a>
         </div>}
         {!canSimulateReturn && <p className="form-hint">Uzupełnij historię pensji i wpłat po dacie salda, aby obliczyć symulację zwrotu.</p>}
