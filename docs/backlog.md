@@ -170,6 +170,6 @@ Kryteria: zmiany pensji, przerwy i wznowienia liczone wedlug okresow; bonus raz 
 
 ## FT-030 - Historia zgodna z zakupami z datą wsteczną
 
-Status: Do sprawdzenia w CI.
+Status: Ukończone — CI zaliczyło 304 testy backendu, 50 testów przeglądarkowych, typy, lint, formatowanie, build, migracje i testy Compose.
 
 Gdy zakup lub korekta zostanie dodana po zapisanej dziennej wycenie, punkt wyceny z dnia transakcji lub późniejszy staje się nieaktualny i powinien zostać odtworzony z aktualnego rejestru. Zachowujemy rzeczywistą datę zakupu i nie zmieniamy danych obserwacji w bazie. Dotyczy zakupów instrumentów, obligacji oraz wpłat. Regresja sprawdza, że późno wprowadzona obligacja z wcześniejszą datą jest widoczna w historii, a punkt nie korzysta ze snapshotu sprzed zakupu. Brak danych historycznych pozostaje jawny. Bez migracji.
