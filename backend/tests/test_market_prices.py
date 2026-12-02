@@ -241,10 +241,15 @@ def test_old_replica_cannot_replace_newer_quote_and_pre_purchase_is_unpriced(led
         ).json()["status"]
         == "outdated"
     )
-    assert client.get("/api/portfolio").json()["positions"][0]["native_value"] is None
+    position = client.get("/api/portfolio").json()["positions"][0]
+    assert position["native_cost"] == "1002.00"
+    assert position["native_value"] == "1101.20"
+    assert position["native_gain"] == "99.20"
+    assert "quote_before_purchase" in position["reasons"]
     purchase = client.get(f"/api/accounts/{account}/purchases").json()[0]
     assert purchase["market_price"] == "110.12"
-    assert purchase["gain"] is None
+    assert purchase["market_value"] == "1101.20"
+    assert purchase["gain"] == "99.20"
     assert purchase["valuation_status"] == "OUTDATED_PRICE"
 
 

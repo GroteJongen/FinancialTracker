@@ -108,7 +108,7 @@ export default function PurchaseHistory({ accountId, accountName, listing, onBus
         <td>{item.market_value == null ? '—' : formatDecimal(item.market_value, 2) + ' ' + item.currency}</td>
         <td className={item.gain == null ? '' : item.gain.startsWith('-') ? 'position-loss' : 'position-gain'}>{item.gain == null ? '—' : formatDecimal(item.gain, 2) + ' ' + item.currency}
           {item.valuation_status === 'MISSING_PRICE' && <small>Brak kursu; wynik niedostępny</small>}
-          {item.valuation_status === 'OUTDATED_PRICE' && <small>Kurs sprzed ostatniego zakupu; wynik niedostępny</small>}</td>
+          {item.valuation_status === 'OUTDATED_PRICE' && <small>Kurs sprzed ostatniego zakupu; wynik orientacyjny</small>}</td>
         <td className={item.gain_percent == null ? '' : item.gain_percent.startsWith('-') ? 'position-loss' : 'position-gain'}>{item.gain_percent == null ? '—' : formatDecimal(item.gain_percent, 2) + '%'}</td>
         <td className="row-actions">
           <button className="text-button" type="button" disabled={blocked} onClick={() => edit(item)}>Popraw instrument</button>
