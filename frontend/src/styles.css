@@ -88,3 +88,9 @@
 .asset-strategy-grid .strategy-section{margin:16px 0;padding:16px}
 .valuation-tools{margin:6px 0 14px}
 @media(max-width:900px){.asset-strategy-grid{grid-template-columns:1fr}}
+.market-data-panel{margin:24px 0;padding:20px;border:1px solid #dce5d8;border-radius:12px;background:#fff}
+.market-data-panel>.section-heading{margin:0 0 14px}
+.market-data-actions{display:flex;justify-content:flex-end;margin-bottom:12px}
+.market-data-panel>.portfolio-fx{margin:12px 0;padding-top:12px;border-top:1px solid #e6ebe3}
+.market-data-panel>.portfolio-disclosure{margin:12px 0}
+@media(max-width:640px){.market-data-panel{padding:16px}.market-data-actions{justify-content:flex-start}}
