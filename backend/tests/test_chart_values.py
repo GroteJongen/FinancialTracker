@@ -132,5 +132,5 @@ def test_mixed_eur_etf_and_pln_bond_use_the_same_cost_and_value_as_dashboard(led
     assert result["summary"]["capital"] == totals["cost"] == "4999.00"
     assert result["summary"]["gain_percent"] == totals["gain_percent"]
     trade = next(row for row in result["points"] if row["date"] == "2026-11-10")
-    assert trade["capital"] == "4999.00"
+    assert trade["capital"] == "999.00"
     assert trade["value"] is None
