@@ -69,6 +69,7 @@ test('opening dashboard fetches missing bond data once, failure stays incomplete
   await expect(region.getByText('Odsetki zarobione', { exact: true }).locator('..').locator('dd')).toHaveText('—')
   await expect(region.getByRole('status', { name: 'Kompletność odsetek' })).toContainText('Znane odsetki zarobione: 0,00 PLN')
   expect(calls).toBe(1)
+  await region.getByRole('button', { name: 'Informacje o wycenie', exact: true }).click()
   await region.getByRole('button', { name: 'Odśwież dane obligacji', exact: true }).click()
   await expect(status).toContainText('Nie udało się uzupełnić wszystkich danych')
   expect(calls).toBe(2)
