@@ -66,7 +66,6 @@ test('explicit Yahoo mapping sends symbol and shows provider failure', async ({ 
     return route.fulfill({ json: { symbol } })
   })
   await page.goto('/')
-  const portfolio = page.locator('.portfolio-section')
   const marketData = page.getByRole('region', { name: 'Wyceny i notowania', exact: true })
   await marketData.getByText('Automatyczne kursy Yahoo Finance', { exact: true }).click()
   const form = marketData.getByRole('form', { name: 'Yahoo: IUSQ · XETR' })
