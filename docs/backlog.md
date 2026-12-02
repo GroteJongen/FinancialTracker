@@ -166,3 +166,10 @@ Status: Implementacja, weryfikacja w CI.
 Osobna sekcja PPK obok rachunkow, reczne saldo z data, historia pensji i stawek z przerwami oraz wznowieniami. Wplaty pracownika i pracodawcy oraz doplaty panstwa liczone osobno; nie dodajemy ich do recznego salda. Opt-in do sum/diagramu/historii/symulacji portfela, domyslnie false i serwerowo wlascicielskie. Wlasne portfele moga grupowac PPK, filtry IKE/IKZE go wykluczaja. Symulacja zwrotu przed 60 lat oddziela ZUS, zwrot panstwu i szacunkowy podatek. Bez rzeczywistego zlecania zwrotu.
 
 Kryteria: zmiany pensji, przerwy i wznowienia liczone wedlug okresow; bonus raz i nie przed terminem; obnizona wplata i roczne progi; brak podwojenia salda; checkbox spina sumy i wykres; historia nie cofa dzisiejszego salda w przeszlosc; brak danych nie daje fikcyjnego wyniku; idempotencja, audyt i izolacja wlascicieli.
+
+
+## FT-030 - Historia zgodna z zakupami z datą wsteczną
+
+Status: Do sprawdzenia w CI.
+
+Gdy zakup lub korekta zostanie dodana po zapisanej dziennej wycenie, punkt wyceny z dnia transakcji lub późniejszy staje się nieaktualny i powinien zostać odtworzony z aktualnego rejestru. Zachowujemy rzeczywistą datę zakupu i nie zmieniamy danych obserwacji w bazie. Dotyczy zakupów instrumentów, obligacji oraz wpłat. Regresja sprawdza, że późno wprowadzona obligacja z wcześniejszą datą jest widoczna w historii, a punkt nie korzysta ze snapshotu sprzed zakupu. Brak danych historycznych pozostaje jawny. Bez migracji.
