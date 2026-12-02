@@ -247,6 +247,7 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today, *,
                         groups[listing.id].append((operation, details, listing, instrument))
                 cost, value, income = Decimal(0), Decimal(0), Decimal(0)
                 cost_known, value_known, income_known = True, True, True
+                included_value_count = 0
                 for listing_id, lots in groups.items():
                     listing = lots[0][2]
                     candidates = [
@@ -283,6 +284,7 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today, *,
                     quantity = sum((row[1].quantity for row in lots), Decimal(0))
                     value += acquisition_cost(quantity, chosen[1], Decimal(0), rate)
                     cost += listing_cost
+                    included_value_count += 1
                 for purchase, issue in bonds:
                     if purchase.account_id != key or purchase.trade_date > day:
                         continue
@@ -301,6 +303,7 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today, *,
                     if mark:
                         value += mark.value
                         income += mark.paid_interest
+                        included_value_count += 1
                     else:
                         try:
                             calculated, _, _ = calculate_bond(
@@ -308,8 +311,11 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today, *,
                             )
                             value += calculated.value
                             income += calculated.due_interest
+                            included_value_count += 1
                         except MissingBondData:
                             value_known = income_known = False
+                if groups and included_value_count == 0:
+                    value_known = False
                 result.append(
                     Observation(
                         str(key),
