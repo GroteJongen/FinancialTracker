@@ -114,3 +114,8 @@ Doprecyzowanie FT-027: os pionowa zawsze przedstawia PLN, pierwsza linia wplaty 
 Jedno laczne PPK na wlasciciela zapobiega wielokrotnemu przyznaniu jednorazowej wplaty powitalnej i doplat rocznych. Wspolny Account umozliwia przypisanie do grup portfeli, odrebne modele oddzielaja wynagrodzenia od instrumentow i rzeczywistych przelewow. Zapisane saldo jest wartoscia aktywow; szacunek finansowania sluzy odniesieniu kosztowemu, nie powieksza salda. Wybor include_ppk jest domyslnie wylaczony w API, a filtr IKE/IKZE nie moze objac PPK.
 
 Zmiany pensji i przerwy obowiazuja od wskazanego miesiaca wplaty. Jeden przyjety dzien miesiaca wyznacza pierwsza wplata; nie zgadujemy listy plac ani rzeczywistej daty przelewu pracodawcy. Szacunki sa jawne, a doplaty mozna zastapic otrzymanymi datami. Bez danych o biezacej wartosci wedlug zrodla przyjmujemy proporcjonalny wzrost/spadek wszystkich zrodel, co nie jest gwarancja rzeczywistej kwoty zwrotu. Opcjonalne dane instytucji maja pierwszenstwo. Zwrot to tylko odczyt, nie modyfikuje portfela.
+
+
+## ADR-040 - Odtwarzanie historii po późno zapisanych transakcjach
+
+Rzeczywista data zakupu pozostaje źródłem daty posiadania aktywa. Jeśli zakup lub korekta został zapisany po wycenie dziennej, wcześniejszy snapshot od dnia transakcji nie jest już wiarygodny dla aktualnego rejestru i zastępujemy go wyliczonym punktem historii. Odtworzenie korzysta z istniejących danych historycznych; brak wyceny pozostaje jawny. Snapshoty w bazie są niezmienne i nie wymagamy migracji.
