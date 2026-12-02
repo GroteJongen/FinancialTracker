@@ -260,13 +260,14 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today, *,
                         if day - timedelta(days=7) <= when <= day
                     )
                     chosen = max(candidates, key=lambda row: (row[0], row[2], row[3]), default=None)
-                    quantity = sum((row[1].quantity for row in lots), Decimal(0))
+                    if chosen is None:
+                        continue
                     fx = rates.get((listing.currency, day))
                     rate = Decimal(1) if listing.currency == "PLN" else fx.rate if fx else None
-                    if chosen is None or rate is None:
-                        value_known = False
-                    else:
-                        value += acquisition_cost(quantity, chosen[1], Decimal(0), rate)
+                    if rate is None:
+                        continue
+                    listing_cost = Decimal(0)
+                    listing_cost_known = True
                     for operation, details, _, _ in lots:
                         fx = rates.get((listing.currency, operation.trade_date))
                         rate = Decimal(1) if listing.currency == "PLN" else fx.rate if fx else None
@@ -274,9 +275,14 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today, *,
                             details.quantity, details.unit_price, details.commission, rate
                         )
                         if amount is None:
-                            cost_known = False
-                        else:
-                            cost += amount
+                            listing_cost_known = False
+                            break
+                        listing_cost += amount
+                    if not listing_cost_known:
+                        continue
+                    quantity = sum((row[1].quantity for row in lots), Decimal(0))
+                    value += acquisition_cost(quantity, chosen[1], Decimal(0), rate)
+                    cost += listing_cost
                 for purchase, issue in bonds:
                     if purchase.account_id != key or purchase.trade_date > day:
                         continue
