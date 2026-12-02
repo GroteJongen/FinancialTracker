@@ -40,3 +40,8 @@ Dashboard odświeża się po udanych zapisach w aplikacji i przyciskiem. Inna ka
 ## FT-013 - Kurs jednej jednostki
 
 Tabela aktywow pokazuje osobno kurs jednej jednostki papieru w walucie notowania, np. IUSQ / XETR w EUR. Pole unit_price jest tekstem Decimal z tej samej wybranej ceny, ktora sluzy do wyliczenia wartosci pozycji; nie wyliczamy go przez dzielenie zaokraglonych kwot. Nie jest srednim kosztem zakupu. Wycena IUSQ ma osobny kafelek kursu jednostki. Brak ceny pozostaje niedostepny, a starszy zapis zachowuje oznaczenia daty i nieaktualnosci. Dla obligacji detalicznych nie tworzymy fikcyjnego kursu gieldowego. Bez nowych zapytan Yahoo, zmiany priorytetu cen lub migracji bazy.
+
+
+## Historia a zakupy dodane z datą wsteczną
+
+Historia używa daty transakcji jako dnia nabycia aktywa. Jeśli zakup lub korekta został zapisany po dziennej wycenie, punkty zapisane przed tą zmianą i przypadające w dniu transakcji lub później są odtwarzane ponownie z rejestru. Wykres nie łączy wtedy starych wycen, które nie obejmowały zakupu, z punktami odtworzonymi już z pełnej historii. Ponowne odtworzenie korzysta z historycznych cen, kursów walut, danych emisji i ręcznych wycen; jeśli któregoś źródła brakuje, wynik pozostaje niekompletny zamiast udawać zero. Zapisane obserwacje w bazie pozostają bez zmian.
