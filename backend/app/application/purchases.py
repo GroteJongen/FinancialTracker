@@ -296,9 +296,9 @@ def get_purchases(session: Session, owner_id: UUID, account_id: UUID):
             manual_prices.get(listing.id), automatic_prices.get(listing.id), listing
         )
         latest_trade = latest_trades[listing.id]
-        is_current = selected is not None and selected.observed_on >= latest_trade
+        quote_before_purchase = selected is not None and selected.observed_on < latest_trade
         cost = calculate([Lot(details.quantity, details.unit_price, details.commission)]).cost
-        market_value = details.quantity * selected.price if is_current else None
+        market_value = details.quantity * selected.price if selected else None
         gain = market_value - cost if market_value is not None else None
         gain_percent = gain / cost * Decimal("100") if gain is not None and cost else None
         base = response(*row).model_dump()
@@ -313,9 +313,9 @@ def get_purchases(session: Session, owner_id: UUID, account_id: UUID):
                 valuation_status=(
                     "MISSING_PRICE"
                     if selected is None
-                    else "AVAILABLE"
-                    if is_current
                     else "OUTDATED_PRICE"
+                    if quote_before_purchase
+                    else "AVAILABLE"
                 ),
             )
         )
