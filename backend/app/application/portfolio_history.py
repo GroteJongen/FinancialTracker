@@ -1,6 +1,7 @@
 """Owner-scoped contributions and observed daily valuations; no network I/O."""
 
-from datetime import UTC, datetime
+from collections import defaultdict
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -21,7 +22,7 @@ from app.domain.portfolio_history import (
 )
 from app.domain.purchases import business_today
 from app.domain.valuation import money
-from app.infrastructure.models import AccountContribution, AccountObservation
+from app.infrastructure.models import AccountContribution, AccountObservation, BondAuditEvent
 
 
 def record_observations(session, account_holdings, today):
@@ -35,6 +36,40 @@ def record_observations(session, account_holdings, today):
                 set_=values | dict(recorded_at=datetime.now(UTC)),
             )
         )
+
+
+def invalidated_observations(rows, securities, bonds, flows, bond_events):
+    """Find snapshots that predate a later-added or corrected backdated transaction."""
+    changes_by_account = defaultdict(list)
+    for operation, _, _, _ in securities:
+        changes_by_account[operation.account_id].append(
+            (operation.trade_date, operation.updated_at)
+        )
+
+    events_by_purchase = defaultdict(list)
+    for event in bond_events:
+        events_by_purchase[event.purchase_id].append(event)
+
+    for purchase, _ in bonds:
+        changes_by_account[purchase.account_id].append((purchase.trade_date, purchase.created_at))
+        for event in events_by_purchase[purchase.id]:
+            for version in (event.before, event.after):
+                if version and version.get("trade_date"):
+                    changes_by_account[purchase.account_id].append(
+                        (date.fromisoformat(version["trade_date"]), event.created_at)
+                    )
+
+    for flow in flows:
+        changes_by_account[flow.account_id].append((flow.trade_date, flow.created_at))
+
+    return {
+        (str(row.account_id), row.observed_on)
+        for row in rows
+        if any(
+            trade_date <= row.observed_on and changed_at > row.recorded_at
+            for trade_date, changed_at in changes_by_account[row.account_id]
+        )
+    }
 
 
 def create_contribution(session, owner, account_id, data):
@@ -113,6 +148,15 @@ def get_history(
             )
             .order_by(AccountObservation.observed_on)
         ).all()
+        bond_ids = [purchase.id for purchase, _ in bonds]
+        bond_events = (
+            session.scalars(
+                select(BondAuditEvent).where(BondAuditEvent.purchase_id.in_(bond_ids))
+            ).all()
+            if bond_ids
+            else []
+        )
+        invalidated = invalidated_observations(rows, securities, bonds, flows, bond_events)
         starts = {
             str(key): value.created_at.astimezone(ZoneInfo("Europe/Warsaw")).date()
             for key, value in accounts.items()
@@ -172,9 +216,11 @@ def get_history(
             [
                 Observation(str(row.account_id), row.observed_on, row.cost, row.value, row.income)
                 for row in rows
+                if (str(row.account_id), row.observed_on) not in invalidated
             ],
             start,
             today,
+            invalidated=invalidated,
         )
         if profile:
             previous = Decimal(0)

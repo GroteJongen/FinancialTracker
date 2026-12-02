@@ -154,8 +154,10 @@ def count(needs):
     )
 
 
-def reconstruct(session, accounts, securities, bonds, observed, start, today):
+def reconstruct(session, accounts, securities, bonds, observed, start, today, *, invalidated=()):
+    invalidated = set(invalidated)
     first, dates = sample_dates(session, accounts, start, today, securities, bonds)
+    dates = sorted(set(dates) | {day for _, day in invalidated})
     needs, mappings, downloads, rates, terms, inflation = inputs(
         session, securities, bonds, dates, today
     )
@@ -195,9 +197,13 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today):
         else None
     )
     ppk_marks = balances(session, profile.account_id, today) if profile else []
-    present = {(row.account_id, row.day) for row in observed}
-    result = list(observed)
-    if profile and (str(profile.account_id), today) not in present:
+    present = {(row.account_id, row.day) for row in observed} - invalidated
+    result = [row for row in observed if (row.account_id, row.day) not in invalidated]
+    if (
+        profile
+        and (str(profile.account_id), today) not in present
+        and (str(profile.account_id), today) not in invalidated
+    ):
         current = snapshot(profile, ppk_marks[0] if ppk_marks else None)
         result.append(
             Observation(
@@ -210,11 +216,12 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today):
         )
     with localcontext(prec=80):
         for day in dates:
-            # The current day comes only from the real dashboard observation.
-            if day == today:
-                continue
             for key in accounts:
-                if (str(key), day) in present:
+                observation_key = (str(key), day)
+                # Normally the current day comes only from the real dashboard observation.
+                if day == today and observation_key not in invalidated:
+                    continue
+                if observation_key in present:
                     continue
                 if accounts[key].kind == "PPK":
                     mark = next((row for row in ppk_marks if row.observed_on == day), None)
