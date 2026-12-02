@@ -199,9 +199,11 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today, *,
     ppk_marks = balances(session, profile.account_id, today) if profile else []
     present = {(row.account_id, row.day) for row in observed} - invalidated
     result = [row for row in observed if (row.account_id, row.day) not in invalidated]
-    if profile and (str(profile.account_id), today) not in present and (
-        str(profile.account_id), today
-    ) not in invalidated:
+    if (
+        profile
+        and (str(profile.account_id), today) not in present
+        and (str(profile.account_id), today) not in invalidated
+    ):
         current = snapshot(profile, ppk_marks[0] if ppk_marks else None)
         result.append(
             Observation(
