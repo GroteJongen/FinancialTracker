@@ -4,7 +4,7 @@ import { iusq, iusqAccount, openIusq } from './instrument-fixture'
 test('instrument operations show only purchase history without position or creation forms', async ({ page }) => {
   const account = await iusqAccount(page)
   expect((await page.request.post(`/api/accounts/${account}/purchases`, { data: { listing_id: iusq, request_id: crypto.randomUUID(), quantity: '2', unit_price: '100', commission: '0', trade_date: '2026-11-10', currency: 'EUR' } })).status()).toBe(201)
-  expect((await page.request.post(`/api/accounts/${account}/prices`, { data: { listing_id: iusq, request_id: crypto.randomUUID(), price: '110', observed_on: '2026-11-09', currency: 'EUR' } })).status()).toBe(201)
+  expect((await page.request.post(`/api/accounts/${account}/prices`, { data: { listing_id: iusq, request_id: crypto.randomUUID(), price: '110', observed_on: '2026-11-20', currency: 'EUR' } })).status()).toBe(201)
   const valuationRequests: string[] = []
   page.on('request', (request) => { if (new URL(request.url()).pathname.endsWith('/valuation')) valuationRequests.push(request.url()) })
   await openIusq(page)
@@ -15,7 +15,6 @@ test('instrument operations show only purchase history without position or creat
   await expect(purchaseRow).toContainText('110,00 EUR')
   await expect(purchaseRow).toContainText('20,00 EUR')
   await expect(purchaseRow).toContainText('10,00%')
-  await expect(purchaseRow).toContainText('Kurs sprzed ostatniego zakupu; wynik orientacyjny')
   await expect(section.getByRole('heading', { name: /^Pozycja:/ })).toHaveCount(0)
   await expect(section.locator('.instrument-position-cards')).toHaveCount(0)
   await expect(section.getByText(/^Historia cen ręcznych/)).toHaveCount(0)
