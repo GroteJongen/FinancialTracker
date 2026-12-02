@@ -49,6 +49,7 @@ from app.application.purchase_contracts import (
     ListingResponse,
     PurchaseCorrection,
     PurchaseCreate,
+    PurchaseHistoryResponse,
     PurchaseResponse,
 )
 from app.application.purchases import (
@@ -386,7 +387,7 @@ def add_investment_account(
     return result
 
 
-@router.get("/accounts/{account_id}/purchases", response_model=list[PurchaseResponse])
+@router.get("/accounts/{account_id}/purchases", response_model=list[PurchaseHistoryResponse])
 def purchases(account_id: UUID, request: Request, session: Session = Depends(get_session)):
     return get_purchases(session, request.app.state.settings.local_owner_id, account_id)
 
