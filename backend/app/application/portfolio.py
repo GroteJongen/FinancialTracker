@@ -232,12 +232,19 @@ def get_portfolio(
             latest_trade = max(row[0].trade_date for row in lots)
             provider = automatic.get(listing_id)
             price = selected_price(prices.get((account_id, listing_id)), provider, listing)
-            valid = price is not None and price.observed_on >= latest_trade
+            quote_before_purchase = price is not None and price.observed_on < latest_trade
+            valid = price is not None
             position = calculate(
                 [Lot(row[1].quantity, row[1].unit_price, row[1].commission) for row in lots],
                 price.price if valid else None,
             )
-            reasons = [] if valid else ["missing_price" if price is None else "outdated_price"]
+            reasons = (
+                ["missing_price"]
+                if price is None
+                else ["quote_before_purchase"]
+                if quote_before_purchase
+                else []
+            )
             cost_pln = position.cost if listing.currency == "PLN" else None
             value_pln = position.market_value if listing.currency == "PLN" else None
             if listing.currency != "PLN":
@@ -363,7 +370,12 @@ def get_portfolio(
         missing = sorted(fx_keys(securities) - rates.keys())
         excluded_quote_count = sum(
             item["asset_class"] in {"ETF", "STOCK", "REIT"}
-            and any(reason in {"missing_price", "outdated_price"} for reason in item["reasons"])
+            and "missing_price" in item["reasons"]
+            for item in items
+        )
+        quote_before_purchase_count = sum(
+            item["asset_class"] in {"ETF", "STOCK", "REIT"}
+            and "quote_before_purchase" in item["reasons"]
             for item in items
         )
         totals = summarize(holdings)
@@ -378,6 +390,7 @@ def get_portfolio(
             position_count=len(items),
             totals=totals,
             excluded_quote_count=excluded_quote_count,
+            quote_before_purchase_count=quote_before_purchase_count,
             positions=items,
             estimated_fx=any(row[2].currency != "PLN" for row in securities),
             by_class=[
