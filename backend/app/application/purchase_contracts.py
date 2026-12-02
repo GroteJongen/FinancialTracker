@@ -68,6 +68,19 @@ class PurchaseResponse(BaseModel):
         return format(value, "f")
 
 
+class PurchaseHistoryResponse(PurchaseResponse):
+    market_price: Decimal | None = None
+    market_value: Decimal | None = None
+    gain: Decimal | None = None
+    gain_percent: Decimal | None = None
+    price_date: date | None = None
+    valuation_status: Literal["AVAILABLE", "MISSING_PRICE", "OUTDATED_PRICE"]
+
+    @field_serializer("market_price", "market_value", "gain", "gain_percent")
+    def valuation_text(self, value: Decimal | None) -> str | None:
+        return money(value)
+
+
 class AuditResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
