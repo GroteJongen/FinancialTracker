@@ -369,8 +369,7 @@ def get_portfolio(
         record_observations(session, account_holdings, today)
         missing = sorted(fx_keys(securities) - rates.keys())
         excluded_quote_count = sum(
-            item["asset_class"] in {"ETF", "STOCK", "REIT"}
-            and "missing_price" in item["reasons"]
+            item["asset_class"] in {"ETF", "STOCK", "REIT"} and "missing_price" in item["reasons"]
             for item in items
         )
         quote_before_purchase_count = sum(
