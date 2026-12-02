@@ -25,10 +25,10 @@ type Position = {
   quantity: string; mark_id?: string | null; trade_date?: string; listing_id?: string
   unit_price?: string | null; gain_percent?: string | null; symbol?: string; mic?: string; average_cost?: string | null
 }
-type Snapshot = { bond_requirements?: string[]; portfolio_id?: string | null; scope: string; as_of: string; account_count: number; position_count: number; totals: Totals; positions: Position[]; estimated_fx: boolean; excluded_quote_count?: number; missing_fx: { currency: string; requested_on: string }[]; fx_rates: { currency: string; requested_on: string; effective_on: string; rate: string; table_number: string }[] }
+type Snapshot = { bond_requirements?: string[]; portfolio_id?: string | null; scope: string; as_of: string; account_count: number; position_count: number; totals: Totals; positions: Position[]; estimated_fx: boolean; excluded_quote_count?: number; quote_before_purchase_count?: number; missing_fx: { currency: string; requested_on: string }[]; fx_rates: { currency: string; requested_on: string; effective_on: string; rate: string; table_number: string }[] }
 const labels: Record<string, string> = { BOND: 'Obligacje', ETF: 'ETF-y', STOCK: 'Akcje', REIT: 'REIT-y', PPK: 'PPK' }
 const colors: Record<string, string> = { BOND: '#b58a36', ETF: '#426e42', STOCK: '#387e87', REIT: '#8566a5', PPK: '#5874ad' }
-const reasons: Record<string, string> = { missing_ppk_balance: 'Zapisz saldo w sekcji PPK', missing_ppk_funding: 'Uzupełnij historię pensji lub wpłaty PPK z raportu', missing_price: 'Brak ceny', outdated_price: 'Cena sprzed ostatniego zakupu', missing_fx: 'Brak kursu NBP', missing_bond_valuation: 'Uzupełnij wycenę obligacji' }
+const reasons: Record<string, string> = { missing_ppk_balance: 'Zapisz saldo w sekcji PPK', missing_ppk_funding: 'Uzupełnij historię pensji lub wpłaty PPK z raportu', missing_price: 'Brak ceny', outdated_price: 'Nieaktualny kurs', quote_before_purchase: 'Kurs sprzed ostatniego zakupu; wycena orientacyjna', missing_fx: 'Brak kursu NBP', missing_bond_valuation: 'Uzupełnij wycenę obligacji' }
 const scopes = [['ALL', 'Wszystkie'], ['STANDARD', 'Zwykłe'], ['IKE', 'IKE'], ['IKZE', 'IKZE'], ['RETIREMENT', 'IKE + IKZE']]
 const amount = (value: string | null | undefined) => value == null ? '—' : formatDecimal(value, 2) + ' PLN'
 
@@ -175,6 +175,9 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
     {currentBonds?.warning && <p role="status" aria-label="Dane obligacji" className="valuation-note">{currentBonds.text}</p>}
     {marketMessage && marketProblem && <p role="status" aria-label="Stan Yahoo" className="valuation-note">{marketMessage}</p>}
 
+    {data && (data.quote_before_purchase_count ?? 0) > 0 && <p className="valuation-note" role="status" aria-label="Kurs sprzed zakupu">
+      Dla {data.quote_before_purchase_count} pozycji ostatni dostępny kurs pochodzi sprzed ostatniego zakupu. Pokazana wartość i wynik są orientacyjne i korzystają z tego kursu.
+    </p>}
     {data && !totals?.complete && <p className="portfolio-warning" role="status" aria-label="Kompletność portfela">
       Podsumowanie jest niepełne. Wartość pozycji z dostępną wyceną w PLN: {amount(totals?.known_value)}.
       Braki nie są traktowane jako zero.
@@ -211,7 +214,7 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
           {data && data.positions.length > 0 && <>
             <div className="purchase-table-scroll portfolio-assets-scroll" role="region" aria-label="Zakupione aktywa" tabIndex={0}><table className="purchase-table portfolio-table">
             <caption className="sr-only">Wszystkie aktywa wybranego portfela</caption>
-            <thead><tr><th>Liczba jednostek</th><th>Nazwa</th><th>Cena jednostki</th><th>Wartość</th><th>Zysk / strata</th><th>Zysk / strata (%)</th></tr></thead>
+            <thead><tr><th>Liczba jednostek</th><th>Nazwa</th><th>Średnia cena zakupu</th><th>Aktualna cena jednostki</th><th>Koszt zakupu</th><th>Wartość teraz</th><th>Zysk / strata</th><th>Zysk / strata (%)</th></tr></thead>
             <tbody>{data.positions.map((item) => <tr key={item.account_id + '/' + (item.purchase_id ?? item.listing_id)}>
               <td>{item.asset_class === 'PPK' ? '—' : formatDecimal(item.quantity)}</td>
               <td>{item.listing_id && onOpenAsset ? <button type="button" className="text-button portfolio-asset-name" onClick={() => onOpenAsset(item.listing_id!, item.account_id)}>{item.label}</button> : <strong>{item.label}</strong>}
@@ -233,7 +236,9 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
                   {item.currency !== 'PLN' && item.native_value !== null && <small>Wartość w walucie: {formatDecimal(item.native_value, 2)} {item.currency}</small>}
                 </Disclosure>
               </td>
+              <td>{item.average_cost == null ? '—' : formatDecimal(item.average_cost, 2) + ' ' + item.currency}</td>
               <td>{item.unit_price == null ? '—' : formatDecimal(item.unit_price, 2) + ' ' + item.currency}</td>
+              <td>{item.native_cost == null ? '—' : formatDecimal(item.native_cost, 2) + ' ' + item.currency}</td>
               <td>{item.asset_class === 'BOND' && item.value_pln == null && item.bond_nominal_value != null ? <>{amount(item.bond_nominal_value)}<small>Sam nominał — bez brakujących odsetek; nie jest pełną wyceną</small></> : item.value_pln == null && item.native_value != null ? formatDecimal(item.native_value, 2) + ' ' + item.currency : amount(item.value_pln)}</td>
               <td className={(item.gain_pln ?? item.native_gain)?.startsWith('-') ? 'position-loss' : (item.gain_pln ?? item.native_gain) == null ? '' : 'position-gain'}>{item.gain_pln != null ? amount(item.gain_pln) : item.native_gain == null ? '—' : formatDecimal(item.native_gain, 2) + ' ' + item.currency}
                 {item.gain_pln == null && item.native_gain != null && <small>Brak przeliczenia na PLN</small>}</td>
