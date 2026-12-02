@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import Instruments from './instruments/Instruments'
 import Portfolio from './portfolio/Portfolio'
 import InvestmentStrategy from './portfolio/InvestmentStrategy'
@@ -29,6 +30,7 @@ export default function App() {
   const [operationsOpen, setOperationsOpen] = useState(false)
   const [portfolioQuery, setPortfolioQuery] = useState('scope=ALL&include_ppk=false')
   const [strategyVersion, setStrategyVersion] = useState(0)
+  const [marketDetails, setMarketDetails] = useState<ReactNode>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), [])
 
@@ -95,7 +97,7 @@ export default function App() {
             </div>
             <span className="version">WERSJA ROZWOJOWA · 0.1</span>
           </div>
-          {connection.status === 'ready' && <Portfolio includePpk={includePpk} accounts={connection.accounts} onQueryChange={setPortfolioQuery} onOpenAsset={(listingId, accountId) => {
+          {connection.status === 'ready' && <Portfolio includePpk={includePpk} accounts={connection.accounts} onQueryChange={setPortfolioQuery} onMarketDetails={setMarketDetails} onOpenAsset={(listingId, accountId) => {
             setSelectedAsset({ listingId, accountId }); setOperationsOpen(true)
             window.setTimeout(() => document.getElementById('security-operations')?.scrollIntoView({ behavior: 'smooth' }), 0)
           }} />}
@@ -135,6 +137,10 @@ export default function App() {
               {connection.status === 'ready' && <InvestmentStrategy key={portfolioQuery} query={portfolioQuery} ready version={strategyVersion} />}
             </details>
           </div>
+          {connection.status === 'ready' && marketDetails && <section className="market-data-panel" aria-label="Wyceny i notowania">
+            <div className="section-heading"><h2>Wyceny i notowania</h2><span>DANE RYNKOWE</span></div>
+            {marketDetails}
+          </section>}
           <footer>FinancialTracker <span>Przejrzystość na każdym etapie.</span></footer>
         </div>
       </main>
