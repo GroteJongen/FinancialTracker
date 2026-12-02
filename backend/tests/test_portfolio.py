@@ -1,8 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from threading import Event
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +14,7 @@ from app.application import purchases as purchase_service
 from app.domain.purchases import business_today
 from app.infrastructure import nbp
 from app.infrastructure.catalog import IUSQ_LISTING_ID
-from app.infrastructure.models import BondValuation, FxRate
+from app.infrastructure.models import AccountObservation, BondValuation, FxRate
 from app.main import create_app
 
 
@@ -295,3 +295,48 @@ def test_portfolio_read_and_purchase_audit_do_not_deadlock(ledger, monkeypatch):
         assert writer.result().status_code == 201
         assert result.status_code == 200
         assert result.json()["position_count"] == 1
+
+
+def test_late_backdated_bond_rebuilds_stale_observation(ledger):
+    client, engine, _, _ = ledger
+    account_id = account(client, "Obligacje z zakupem wstecznym", "STANDARD")
+    today = business_today()
+    trade_date = today - timedelta(days=30)
+    snapshot_date = today - timedelta(days=2)
+    purchase = client.post(
+        f"/api/accounts/{account_id}/bonds",
+        json=dict(
+            request_id=str(uuid4()),
+            series="TOS1129",
+            trade_date=trade_date.isoformat(),
+            quantity=10,
+            unit_price="100",
+            annual_rate="0",
+            margin=None,
+        ),
+    )
+    assert purchase.status_code == 201, purchase.text
+
+    with Session(engine) as session, session.begin():
+        session.add(
+            AccountObservation(
+                account_id=UUID(account_id),
+                observed_on=snapshot_date,
+                cost=Decimal("0"),
+                value=Decimal("0"),
+                income=Decimal("0"),
+                recorded_at=datetime(
+                    snapshot_date.year,
+                    snapshot_date.month,
+                    snapshot_date.day,
+                    tzinfo=UTC,
+                ),
+            )
+        )
+
+    result = client.get("/api/portfolio/history", params={"years": "3"})
+    assert result.status_code == 200, result.text
+    point = next(row for row in result.json()["points"] if row["date"] == snapshot_date.isoformat())
+    assert point["capital"] == "1000.00"
+    assert point["value"] == "1000.00"
+    assert point["valuation_source"] == "RECONSTRUCTED"
