@@ -81,3 +81,10 @@
 .portfolio-assets-scroll .portfolio-table thead th{position:sticky;top:0;z-index:1;background:#fff}
 
 .delete-entry{color:#a13636}.delete-entry:hover{color:#812828}
+.asset-strategy-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.asset-strategy-grid>.operations-panel{min-width:0;margin:25px 0}
+.asset-strategy-grid>.strategy-panel{min-width:0;margin:25px 0}
+.asset-strategy-grid>.strategy-panel>summary{cursor:pointer;padding:18px;border:1px solid #dce4d2;border-radius:8px;background:white;font-weight:600}
+.asset-strategy-grid .strategy-section{margin:16px 0;padding:16px}
+.valuation-tools{margin:6px 0 14px}
+@media(max-width:900px){.asset-strategy-grid{grid-template-columns:1fr}}

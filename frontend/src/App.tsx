@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Instruments from './instruments/Instruments'
 import Portfolio from './portfolio/Portfolio'
+import InvestmentStrategy from './portfolio/InvestmentStrategy'
 import PpkPanel from './portfolio/PpkPanel'
 
 type Account = { id: string; name: string; kind: string; currency: string }
@@ -26,8 +27,16 @@ export default function App() {
   const [connection, setConnection] = useState<Connection>({ status: 'loading' })
   const [selectedAsset, setSelectedAsset] = useState<{ listingId: string; accountId: string } | null>(null)
   const [operationsOpen, setOperationsOpen] = useState(false)
+  const [portfolioQuery, setPortfolioQuery] = useState('scope=ALL&include_ppk=false')
+  const [strategyVersion, setStrategyVersion] = useState(0)
   const [refreshKey, setRefreshKey] = useState(0)
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), [])
+
+  useEffect(() => {
+    const updateStrategy = () => setStrategyVersion((value) => value + 1)
+    window.addEventListener('financialtracker:updated', updateStrategy)
+    return () => window.removeEventListener('financialtracker:updated', updateStrategy)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -86,7 +95,7 @@ export default function App() {
             </div>
             <span className="version">WERSJA ROZWOJOWA · 0.1</span>
           </div>
-          {connection.status === 'ready' && <Portfolio includePpk={includePpk} accounts={connection.accounts} onOpenAsset={(listingId, accountId) => {
+          {connection.status === 'ready' && <Portfolio includePpk={includePpk} accounts={connection.accounts} onQueryChange={setPortfolioQuery} onOpenAsset={(listingId, accountId) => {
             setSelectedAsset({ listingId, accountId }); setOperationsOpen(true)
             window.setTimeout(() => document.getElementById('security-operations')?.scrollIntoView({ behavior: 'smooth' }), 0)
           }} />}
@@ -118,9 +127,14 @@ export default function App() {
           </section></div>
           {connection.status === 'ready' && <PpkPanel included={includePpk} onInclude={(value) => { setIncludePpk(value); try { localStorage.setItem('financialtracker:include-ppk', String(value)) } catch { /* Preference still applies in this session. */ } }} onChanged={refresh} />}
           </div>
-          <details className="operations-panel" open={operationsOpen} onToggle={(event) => setOperationsOpen(event.currentTarget.open)}><summary>Operacje i katalog aktywów</summary>
-          {connection.status === 'ready' && <Instruments key={selectedAsset?.listingId + '/' + selectedAsset?.accountId} accounts={connection.accounts.filter((account) => account.kind !== 'PPK')} onAccountsChanged={refresh} focus={selectedAsset} />}
-          </details>
+          <div className="asset-strategy-grid">
+            <details className="operations-panel" open={operationsOpen} onToggle={(event) => setOperationsOpen(event.currentTarget.open)}><summary>Operacje i katalog aktywów</summary>
+              {connection.status === 'ready' && <Instruments key={selectedAsset?.listingId + '/' + selectedAsset?.accountId} accounts={connection.accounts.filter((account) => account.kind !== 'PPK')} onAccountsChanged={refresh} focus={selectedAsset} />}
+            </details>
+            <details className="strategy-panel"><summary>Strategia inwestycyjna</summary>
+              {connection.status === 'ready' && <InvestmentStrategy key={portfolioQuery} query={portfolioQuery} ready version={strategyVersion} />}
+            </details>
+          </div>
           <footer>FinancialTracker <span>Przejrzystość na każdym etapie.</span></footer>
         </div>
       </main>
