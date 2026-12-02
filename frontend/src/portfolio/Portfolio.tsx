@@ -25,7 +25,7 @@ type Position = {
   quantity: string; mark_id?: string | null; trade_date?: string; listing_id?: string
   unit_price?: string | null; gain_percent?: string | null; symbol?: string; mic?: string; average_cost?: string | null
 }
-type Snapshot = { bond_requirements?: string[]; portfolio_id?: string | null; scope: string; as_of: string; account_count: number; position_count: number; totals: Totals; positions: Position[]; estimated_fx: boolean; missing_fx: { currency: string; requested_on: string }[]; fx_rates: { currency: string; requested_on: string; effective_on: string; rate: string; table_number: string }[] }
+type Snapshot = { bond_requirements?: string[]; portfolio_id?: string | null; scope: string; as_of: string; account_count: number; position_count: number; totals: Totals; positions: Position[]; estimated_fx: boolean; excluded_quote_count?: number; missing_fx: { currency: string; requested_on: string }[]; fx_rates: { currency: string; requested_on: string; effective_on: string; rate: string; table_number: string }[] }
 const labels: Record<string, string> = { BOND: 'Obligacje', ETF: 'ETF-y', STOCK: 'Akcje', REIT: 'REIT-y', PPK: 'PPK' }
 const colors: Record<string, string> = { BOND: '#b58a36', ETF: '#426e42', STOCK: '#387e87', REIT: '#8566a5', PPK: '#5874ad' }
 const reasons: Record<string, string> = { missing_ppk_balance: 'Zapisz saldo w sekcji PPK', missing_ppk_funding: 'Uzupełnij historię pensji lub wpłaty PPK z raportu', missing_price: 'Brak ceny', outdated_price: 'Cena sprzed ostatniego zakupu', missing_fx: 'Brak kursu NBP', missing_bond_valuation: 'Uzupełnij wycenę obligacji' }
@@ -161,7 +161,7 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
           {allocation.length > 0 ? <ul className="portfolio-legend">{allocation.map((item) => <li key={item.asset_class}>
             <span className="portfolio-dot" style={{ background: colors[item.asset_class] }} />
             <span>{labels[item.asset_class]}</span><strong>{formatDecimal(item.percent, 2)}%</strong><span>{amount(item.amount)}</span>
-          </li>)}</ul> : <p className="valuation-note">{data?.position_count === 0 ? 'Dodaj pierwsze aktywa, aby zobaczyć proporcje.' : 'Wykres wymaga kompletu wycen i kursów dla wybranej podstawy.'}</p>}
+          </li>)}</ul> : <p className="valuation-note">{data?.excluded_quote_count ? 'Brak dostępnych wycen do struktury portfela. Pozycje bez kursu są pomijane.' : data?.position_count === 0 ? 'Dodaj pierwsze aktywa, aby zobaczyć proporcje.' : 'Wykres wymaga kompletu wycen i kursów dla wybranej podstawy.'}</p>}
         </div>{allocation.length > 0 && <div className="portfolio-pie" role="img"
           aria-label={'Udziały portfela: ' + allocation.map((item) => labels[item.asset_class] + ' ' + formatDecimal(item.percent, 2) + '%').join(', ')}
           style={{ background: `conic-gradient(${gradient})` }} />}</div>
@@ -178,6 +178,7 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
     {data && !totals?.complete && <p className="portfolio-warning" role="status" aria-label="Kompletność portfela">
       Podsumowanie jest niepełne. Wartość pozycji z dostępną wyceną w PLN: {amount(totals?.known_value)}.
       Braki nie są traktowane jako zero.
+      {(data.excluded_quote_count ?? 0) > 0 && <> Pominięto {data.excluded_quote_count} pozycji bez aktualnego kursu w podsumowaniu i wykresie.</>}
       {data.missing_fx.length > 0 && <> Brakuje kursów NBP do walut obcych.</>}
       {data.positions.some((item) => item.reasons.includes('missing_bond_valuation')) && <> Brakuje oprocentowania, marży lub inflacji do naliczenia obligacji; nie jest to brak kursu NBP.</>}</p>}
 
