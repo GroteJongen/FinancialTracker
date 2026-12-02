@@ -62,10 +62,15 @@ def invalidated_observations(rows, securities, bonds, flows, bond_events):
     for flow in flows:
         changes_by_account[flow.account_id].append((flow.trade_date, flow.created_at))
 
+    security_accounts = {operation.account_id for operation, _, _, _ in securities}
     return {
         (str(row.account_id), row.observed_on)
         for row in rows
-        if any(
+        if (
+            row.account_id in security_accounts
+            and (row.cost is None or row.value is None or row.income is None)
+        )
+        or any(
             trade_date <= row.observed_on and changed_at > row.recorded_at
             for trade_date, changed_at in changes_by_account[row.account_id]
         )

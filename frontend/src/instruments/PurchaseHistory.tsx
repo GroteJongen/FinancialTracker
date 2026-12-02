@@ -101,14 +101,21 @@ export default function PurchaseHistory({ accountId, accountName, listing, onBus
     {current?.purchases.length === 0 && <p className="empty-purchases">Brak zakupów tego instrumentu na wybranym rachunku.</p>}
     {current && current.purchases.length > 0 && purchases.length === 0 && <p className="empty-purchases">Brak zakupów pasujących do wyszukiwania.</p>}
     <div className="purchase-table-scroll"><table className="purchase-table"><caption className="sr-only">Zakupy instrumentu {listing.symbol}</caption>
-      <thead><tr><th>Data</th><th>Liczba jednostek</th><th>Cena ({listing.currency})</th><th>Prowizja ({listing.currency})</th><th>Koszt zakupu ({listing.currency})</th><th>Działania</th></tr></thead>
+      <thead><tr><th>Data</th><th>Liczba jednostek</th><th>Cena ({listing.currency})</th><th>Prowizja ({listing.currency})</th><th>Koszt zakupu ({listing.currency})</th><th>Aktualny kurs</th><th>Wartość teraz</th><th>Zysk / strata</th><th>Zysk / strata (%)</th><th>Działania</th></tr></thead>
       <tbody>{purchases.map((item) => <tr key={item.id}><td>{formatDate(item.trade_date)}</td><td>{formatDecimal(item.quantity)}</td>
-        <td>{formatDecimal(item.unit_price, 2)}</td><td>{formatDecimal(item.commission, 2)}</td><td>{formatDecimal(item.cost, 2)}</td><td className="row-actions">
+        <td>{formatDecimal(item.unit_price, 2)}</td><td>{formatDecimal(item.commission, 2)}</td><td>{formatDecimal(item.cost, 2)}</td>
+        <td>{item.market_price == null ? '—' : formatDecimal(item.market_price, 2) + ' ' + item.currency}{item.price_date && <small>Notowanie: {formatDate(item.price_date)}</small>}</td>
+        <td>{item.market_value == null ? '—' : formatDecimal(item.market_value, 2) + ' ' + item.currency}</td>
+        <td className={item.gain == null ? '' : item.gain.startsWith('-') ? 'position-loss' : 'position-gain'}>{item.gain == null ? '—' : formatDecimal(item.gain, 2) + ' ' + item.currency}
+          {item.valuation_status === 'MISSING_PRICE' && <small>Brak kursu; wynik niedostępny</small>}
+          {item.valuation_status === 'OUTDATED_PRICE' && <small>Kurs sprzed ostatniego zakupu; wynik niedostępny</small>}</td>
+        <td className={item.gain_percent == null ? '' : item.gain_percent.startsWith('-') ? 'position-loss' : 'position-gain'}>{item.gain_percent == null ? '—' : formatDecimal(item.gain_percent, 2) + '%'}</td>
+        <td className="row-actions">
           <button className="text-button" type="button" disabled={blocked} onClick={() => edit(item)}>Popraw instrument</button>
           <button className="text-button" type="button" disabled={blocked} aria-expanded={auditId === item.id} onClick={() => setAuditId((previous) => previous === item.id ? null : item.id)}>Zmiany instrumentu</button>
           <button className="text-button delete-entry" type="button" disabled={blocked} onClick={() => { void remove(item) }}>Usuń wpis</button>
         </td></tr>)}</tbody></table></div>
-    <p className="form-hint">Koszt zakupu obejmuje liczbę jednostek × cenę jednostki oraz prowizję.</p>
+    <p className="form-hint">Koszt zakupu obejmuje liczbę jednostek × cenę jednostki oraz prowizję. Wynik pokazuje niezrealizowany zysk lub stratę tej partii po ostatnim dostępnym kursie; bez podatku i kosztów sprzedaży.</p>
     {editing && <form aria-label="Korekta zakupu instrumentu" noValidate onSubmit={(event) => { void save(event) }}>
       <h4>Popraw zakup instrumentu</h4>
       <fieldset disabled={blocked}><div className="purchase-form-grid">

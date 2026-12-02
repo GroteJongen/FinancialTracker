@@ -247,6 +247,7 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today, *,
                         groups[listing.id].append((operation, details, listing, instrument))
                 cost, value, income = Decimal(0), Decimal(0), Decimal(0)
                 cost_known, value_known, income_known = True, True, True
+                included_value_count = 0
                 for listing_id, lots in groups.items():
                     listing = lots[0][2]
                     candidates = [
@@ -260,13 +261,14 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today, *,
                         if day - timedelta(days=7) <= when <= day
                     )
                     chosen = max(candidates, key=lambda row: (row[0], row[2], row[3]), default=None)
-                    quantity = sum((row[1].quantity for row in lots), Decimal(0))
+                    if chosen is None:
+                        continue
                     fx = rates.get((listing.currency, day))
                     rate = Decimal(1) if listing.currency == "PLN" else fx.rate if fx else None
-                    if chosen is None or rate is None:
-                        value_known = False
-                    else:
-                        value += acquisition_cost(quantity, chosen[1], Decimal(0), rate)
+                    if rate is None:
+                        continue
+                    listing_cost = Decimal(0)
+                    listing_cost_known = True
                     for operation, details, _, _ in lots:
                         fx = rates.get((listing.currency, operation.trade_date))
                         rate = Decimal(1) if listing.currency == "PLN" else fx.rate if fx else None
@@ -274,9 +276,15 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today, *,
                             details.quantity, details.unit_price, details.commission, rate
                         )
                         if amount is None:
-                            cost_known = False
-                        else:
-                            cost += amount
+                            listing_cost_known = False
+                            break
+                        listing_cost += amount
+                    if not listing_cost_known:
+                        continue
+                    quantity = sum((row[1].quantity for row in lots), Decimal(0))
+                    value += acquisition_cost(quantity, chosen[1], Decimal(0), rate)
+                    cost += listing_cost
+                    included_value_count += 1
                 for purchase, issue in bonds:
                     if purchase.account_id != key or purchase.trade_date > day:
                         continue
@@ -295,6 +303,7 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today, *,
                     if mark:
                         value += mark.value
                         income += mark.paid_interest
+                        included_value_count += 1
                     else:
                         try:
                             calculated, _, _ = calculate_bond(
@@ -302,8 +311,11 @@ def reconstruct(session, accounts, securities, bonds, observed, start, today, *,
                             )
                             value += calculated.value
                             income += calculated.due_interest
+                            included_value_count += 1
                         except MissingBondData:
                             value_known = income_known = False
+                if groups and included_value_count == 0:
+                    value_known = False
                 result.append(
                     Observation(
                         str(key),

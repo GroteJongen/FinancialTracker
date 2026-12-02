@@ -1,11 +1,18 @@
 import hashlib
 import json
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.application.purchase_contracts import PurchaseCorrection, PurchaseCreate, PurchaseResponse
+from app.application.purchase_contracts import (
+    PurchaseCorrection,
+    PurchaseCreate,
+    PurchaseHistoryResponse,
+    PurchaseResponse,
+)
+from app.domain.purchases import business_today
 from app.domain.valuation import Lot, calculate
 from app.infrastructure.catalog import IUSQ_LISTING_ID
 from app.infrastructure.models import (
@@ -14,7 +21,9 @@ from app.infrastructure.models import (
     Instrument,
     Listing,
     Operation,
+    PriceObservation,
     PurchaseDetails,
+    YahooListing,
 )
 
 
@@ -235,15 +244,82 @@ def delete_purchase(session: Session, owner_id: UUID, account_id: UUID, purchase
 
 def get_purchases(session: Session, owner_id: UUID, account_id: UUID):
     owned_account(session, account_id, owner_id)
-    rows = session.execute(
-        select(Operation, PurchaseDetails, Listing, Instrument)
-        .join(PurchaseDetails, PurchaseDetails.operation_id == Operation.id)
-        .join(Listing, Listing.id == Operation.listing_id)
-        .join(Instrument, Instrument.id == Listing.instrument_id)
-        .where(Operation.account_id == account_id)
-        .order_by(Operation.trade_date.desc(), Operation.created_at.desc(), Operation.id)
+    rows = list(
+        session.execute(
+            select(Operation, PurchaseDetails, Listing, Instrument)
+            .join(PurchaseDetails, PurchaseDetails.operation_id == Operation.id)
+            .join(Listing, Listing.id == Operation.listing_id)
+            .join(Instrument, Instrument.id == Listing.instrument_id)
+            .where(Operation.account_id == account_id)
+            .order_by(Operation.trade_date.desc(), Operation.created_at.desc(), Operation.id)
+        )
     )
-    return [response(*row) for row in rows]
+    today = business_today()
+    listing_ids = {row[0].listing_id for row in rows}
+    latest_trades = {}
+    manual_prices = {}
+    for operation, _, _, _ in rows:
+        latest_trades[operation.listing_id] = max(
+            operation.trade_date, latest_trades.get(operation.listing_id, operation.trade_date)
+        )
+    if not listing_ids:
+        return []
+
+    for price in session.scalars(
+        select(PriceObservation)
+        .where(
+            PriceObservation.account_id == account_id,
+            PriceObservation.listing_id.in_(listing_ids),
+            PriceObservation.observed_on <= today,
+        )
+        .order_by(
+            PriceObservation.observed_on.desc(),
+            PriceObservation.recorded_at.desc(),
+            PriceObservation.id.desc(),
+        )
+    ):
+        manual_prices.setdefault(price.listing_id, price)
+
+    automatic_prices = {
+        row.listing_id: row
+        for row in session.scalars(
+            select(YahooListing).where(YahooListing.listing_id.in_(listing_ids))
+        )
+    }
+
+    from app.application.market_prices import selected_price
+
+    result = []
+    for row in rows:
+        operation, details, listing, _ = row
+        selected = selected_price(
+            manual_prices.get(listing.id), automatic_prices.get(listing.id), listing
+        )
+        latest_trade = latest_trades[listing.id]
+        is_current = selected is not None and selected.observed_on >= latest_trade
+        cost = calculate([Lot(details.quantity, details.unit_price, details.commission)]).cost
+        market_value = details.quantity * selected.price if is_current else None
+        gain = market_value - cost if market_value is not None else None
+        gain_percent = gain / cost * Decimal("100") if gain is not None and cost else None
+        base = response(*row).model_dump()
+        result.append(
+            PurchaseHistoryResponse(
+                **base,
+                market_price=selected.price if selected else None,
+                market_value=market_value,
+                gain=gain,
+                gain_percent=gain_percent,
+                price_date=selected.observed_on if selected else None,
+                valuation_status=(
+                    "MISSING_PRICE"
+                    if selected is None
+                    else "AVAILABLE"
+                    if is_current
+                    else "OUTDATED_PRICE"
+                ),
+            )
+        )
+    return result
 
 
 def get_audit(session: Session, owner_id: UUID, account_id: UUID, purchase_id: UUID):

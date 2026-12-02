@@ -179,6 +179,7 @@ def get_portfolio(
             reasons,
             observed_on,
             earned=Decimal("0"),
+            include_in_aggregates=True,
             **extra,
         ):
             account = accounts[account_id]
@@ -193,8 +194,9 @@ def get_portfolio(
                 else None
             )
             holding = Holding(asset_class, cost_pln, value_pln, paid, earned)
-            holdings.append(holding)
-            account_holdings[account_id].append(holding)
+            if include_in_aggregates:
+                holdings.append(holding)
+                account_holdings[account_id].append(holding)
             items.append(
                 dict(
                     account_id=str(account_id),
@@ -266,6 +268,7 @@ def get_portfolio(
                 value_pln,
                 reasons,
                 price.observed_on if price else None,
+                include_in_aggregates=valid,
                 listing_id=str(listing_id),
                 symbol=listing.symbol,
                 mic=listing.mic,
@@ -358,6 +361,14 @@ def get_portfolio(
             )
         record_observations(session, account_holdings, today)
         missing = sorted(fx_keys(securities) - rates.keys())
+        excluded_quote_count = sum(
+            item["asset_class"] in {"ETF", "STOCK", "REIT"}
+            and any(reason in {"missing_price", "outdated_price"} for reason in item["reasons"])
+            for item in items
+        )
+        totals = summarize(holdings)
+        if excluded_quote_count:
+            totals["complete"] = False
         return dict(
             scope=scope,
             portfolio_id=str(portfolio_id) if portfolio_id else None,
@@ -365,7 +376,8 @@ def get_portfolio(
             as_of=today.isoformat(),
             account_count=len(accounts),
             position_count=len(items),
-            totals=summarize(holdings),
+            totals=totals,
+            excluded_quote_count=excluded_quote_count,
             positions=items,
             estimated_fx=any(row[2].currency != "PLN" for row in securities),
             by_class=[

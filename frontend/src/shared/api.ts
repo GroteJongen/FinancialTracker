@@ -7,6 +7,9 @@ export type Purchase = {
   id: string; account_id: string; listing_id: string; symbol: string; isin: string | null
   trade_date: string; quantity: string; unit_price: string; commission: string; currency: string
   cost: string; revision: number; created_at: string; updated_at: string
+  market_price?: string | null; market_value?: string | null; gain?: string | null
+  gain_percent?: string | null; price_date?: string | null
+  valuation_status?: 'AVAILABLE' | 'MISSING_PRICE' | 'OUTDATED_PRICE'
 }
 export type Audit = {
   id: string; revision: number; kind: string; reason: string | null
