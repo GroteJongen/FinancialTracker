@@ -67,6 +67,12 @@ def test_automatic_quote_updates_valuation_and_portfolio_with_cache(ledger, monk
     assert isinstance(position["unit_price"], str)
     assert Decimal(position["unit_price"]) == Decimal("110.12")
     assert position["quoted_at"] and position["fetched_at"]
+    purchase = client.get(f"/api/accounts/{account}/purchases").json()[0]
+    assert purchase["market_price"] == "110.12"
+    assert purchase["market_value"] == "1101.20"
+    assert purchase["gain"] == "99.20"
+    assert purchase["gain_percent"] == "9.90"
+    assert purchase["valuation_status"] == "AVAILABLE"
     assert client.post("/api/market-prices/refresh").json()["updated"] == 0
     assert len(calls) == 1
     with Session(engine) as session:
@@ -236,6 +242,10 @@ def test_old_replica_cannot_replace_newer_quote_and_pre_purchase_is_unpriced(led
         == "outdated"
     )
     assert client.get("/api/portfolio").json()["positions"][0]["native_value"] is None
+    purchase = client.get(f"/api/accounts/{account}/purchases").json()[0]
+    assert purchase["market_price"] == "110.12"
+    assert purchase["gain"] is None
+    assert purchase["valuation_status"] == "OUTDATED_PRICE"
 
 
 def test_unmapped_warsaw_holdings_receive_verified_yahoo_symbols(ledger, monkeypatch):
@@ -283,3 +293,40 @@ def test_unmapped_warsaw_holdings_receive_verified_yahoo_symbols(ledger, monkeyp
     with Session(engine) as session:
         symbols = set(session.scalars(select(YahooListing.symbol)))
     assert {"ABS.WA", "PKN.WA"} <= symbols
+
+
+
+def test_unpriced_listing_does_not_hide_other_holdings_or_history(ledger, monkeypatch):
+    client, _, _, account = ledger
+    first = client.post(
+        "/api/stocks",
+        json=dict(name="Priced test stock", symbol="AAA", mic="XWAR", currency="PLN"),
+    ).json()["id"]
+    second = client.post(
+        "/api/stocks",
+        json=dict(name="Unavailable test stock", symbol="BBB", mic="XWAR", currency="PLN"),
+    ).json()["id"]
+    buy(client, account, first, "PLN")
+    buy(client, account, second, "PLN")
+
+    def lookup(symbol, mic, currency, kind):
+        if symbol == "BBB.WA":
+            raise yahoo.YahooUnavailable("synthetic outage")
+        return quote(symbol, mic, currency)
+
+    monkeypatch.setattr(yahoo, "lookup", lookup)
+    client.post("/api/market-prices/refresh")
+    snapshot = client.get("/api/portfolio").json()
+
+    assert len(snapshot["positions"]) == 2
+    assert snapshot["totals"]["cost"] == "1002.00"
+    assert snapshot["totals"]["value"] == "1101.20"
+    assert snapshot["totals"]["gain"] == "99.20"
+    assert snapshot["totals"]["complete"] is False
+    assert snapshot["excluded_quote_count"] == 1
+    unavailable = next(row for row in snapshot["positions"] if row["symbol"] == "BBB")
+    assert unavailable["native_value"] is None
+
+    history = client.get("/api/portfolio/history?years=1").json()
+    valued_points = [point for point in history["points"] if point["date"] == snapshot["as_of"]]
+    assert valued_points and valued_points[-1]["value"] is not None
