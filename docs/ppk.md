@@ -4,11 +4,19 @@ Reguly zweryfikowano 2026-11-29. Modul przechowuje laczne PPK jednej osoby, a ni
 
 ## Saldo i historia wynagrodzenia
 
-Saldo wpisane z instytucji jest reczne, datowane i niezmienne po zapisie. Gdy pensja i historia wplat sa kompletne, system zapisuje tez osobno biezace saldo szacunkowe wyliczone jako wplaty pracownika, pracodawcy i doplaty panstwa. Szacunek nie obejmuje wyniku inwestycyjnego i nie sluzy do symulacji zwrotu. Przelacznik uwzgledniania PPK w portfelu i na wykresie jest aktywny, gdy znamy saldo z instytucji albo kompletne dane pozwalaja zapisac saldo szacunkowe. Korekta to kolejny zapis, najnowszy w danym dniu ma pierwszenstwo. Wplaty wyliczamy osobno z poczatkowej pensji i zmian obowiazujacych od pierwszego dnia wskazanego miesiaca. Przerwa wstrzymuje wplaty; kolejna zmiana moze je wznowic. Jeden transfer miesieczny przypada na dzien wynikajacy z daty pierwszej wplaty, z ograniczeniem do ostatniego dnia krotszego miesiaca. To jawne zalozenie kalendarza przelewow, nie odtworzenie listy plac. Dodatki do pensji i opoznienia mozna odzwierciedlic zmianami lub podac rzeczywiste sumy z instytucji.
+Saldo wpisane z instytucji jest reczne, datowane i niezmienne po zapisie. Gdy pensja i historia wplat sa kompletne, system zapisuje tez osobno biezace saldo szacunkowe wyliczone jako wplaty pracownika, pracodawcy i doplaty panstwa. To saldo bazowe nie obejmuje wyniku inwestycyjnego. Przelacznik uwzgledniania PPK w portfelu i na wykresie jest aktywny, gdy znamy saldo z instytucji albo kompletne dane pozwalaja zapisac saldo szacunkowe. Korekta to kolejny zapis, najnowszy w danym dniu ma pierwszenstwo. Wplaty wyliczamy osobno z poczatkowej pensji i zmian obowiazujacych od pierwszego dnia wskazanego miesiaca. Przerwa wstrzymuje wplaty; kolejna zmiana moze je wznowic. Jeden transfer miesieczny przypada na dzien wynikajacy z daty pierwszej wplaty, z ograniczeniem do ostatniego dnia krotszego miesiaca. To jawne zalozenie kalendarza przelewow, nie odtworzenie listy plac. Dodatki do pensji i opoznienia mozna odzwierciedlic zmianami lub podac rzeczywiste sumy z instytucji.
 
 Wplaty pracownika i pracodawcy sa osobno zaokraglane do groszy. Podstawowa stawka pracownika wynosi od 0,5% do 2%, dodatkowa od 0% do 2%, pracodawcy lacznie od 1,5% do 4%. Do oceny obnizonej wplaty sluzy wynagrodzenie z tego PPK oraz pole pozostalego wynagrodzenia. Samo saldo bez pensji jest dozwolone: wartosc jest znana, koszt i wynik pozostaja nieznane.
 
 Wspolne podsumowanie domyslnie pomija PPK. Dopiero include_ppk=true uwzglednia je w wartosci, alokacji, historii i podstawie symulacji. Pozostale filtry nadal dzialaja: PPK nie jest IKE, IKZE ani zwyklym rachunkiem. Wlasna grupa musi zawierac rachunek PPK. Jedno konto jest liczone raz. Wplaty i doplaty sa juz zawarte we wpisanym saldzie, nie doliczamy ich ponownie. Koszt PPK to calosc finansowania, nie tylko potracenia z pensji; zysk inwestycyjny jest roznica salda i finansowania. Ostatnie saldo moze byc starsze niz dzien odczytu — data jest widoczna. Historia nie cofa dzisiejszego salda wstecz ani nie udaje kursow funduszu. Przy braku salda z instytucji wykres pokazuje szacowane wplaty bez zysku inwestycyjnego.
+
+## Symulacja potencjalnego wyniku inwestycyjnego
+
+Osobny, domyslnie wylaczony checkbox w panelu PPK pokazuje symulacje zysku, nie zmienia zapisanej wartosci salda ani wykresu portfela. Wybiera sie jeden z trzech profili opartych o grupy funduszy zdefiniowanej daty (FZD): konserwatywny — FZD 2020/2025/2030, zbalansowany — FZD 2035/2040/2045, agresywny — FZD 2050/2055/2060/2065. To przyblizenie profilu wieku, a nie deklaracja o faktycznym funduszu uczestnika.
+
+Stopy sa annualizowanymi srednimi z piecioletnich skumulowanych wynikow grup PPK opublikowanych przez Analizy Online/Bankier wedlug stanu na 30.11.2026: 6,80%, 11,50% i 13,40% rocznie. W kazdym profilu najpierw annualizujemy wynik kazdej grupy docelowej, potem usredniamy grupy w koszyku i zaokraglamy stope do 0,1 p.p. Sa to dane historyczne, nie prognoza ani gwarancja. Ryzyko FZD zwykle spada w miare zblizania sie do 60. roku zycia, a stopy z ostatnich pieciu lat moga nie powtorzyc sie.
+
+Kazda miesieczna wplate pracownika i pracodawcy oraz doplate panstwa modelujemy od jej daty, z kapitalizacja miesieczna: f=(1+r/100)^(1/12). W wariancie bez salda z instytucji symulacja zaczyna sie od pierwszej wyliczonej wplaty. Jesli zapisano saldo reczne, jest ono kapitalem poczatkowym na swojej dacie; starszych wplat i doplat nie dodajemy do niego ponownie, a modelujemy tylko jego wzrost oraz znane wplaty po tej dacie. Nieznana pensja w symulowanym okresie daje brak wyniku zamiast zera. Obliczenie odbywa sie w backendzie Decimal, do groszy zaokraglamy dopiero wynik prezentacyjny. Symulacja nie modyfikuje salda, nie jest uzywana w glownym portfelu ani w symulacji zwrotu przed 60. rokiem zycia.
 
 ## Doplaty
 
@@ -39,6 +47,8 @@ Ogolny checkbox podatku na wykresie pozostaje hipotetycznym szacunkiem od zysku 
 
 ## Zrodla pierwotne
 
+- [Bankier / Analizy Online: srednie stopy zwrotu grup PPK](https://www.bankier.pl/ppk/srednie-stopy-zwrotu) — dane uzyte dla symulacji, stan 30.11.2026
+- [PFR: jak zmienia sie polityka FZD wraz z wiekiem](https://www.mojeppk.pl/poznaj-ppk)
 - [PFR: potracenia przy zwrocie](https://www.mojeppk.pl/faq/pracownik/dysponowanie-srodkami_jakich-pomniejszen-i-w-jakiej-kolejnosco-dokonuje-sie-w-przypadku-zwrotu-srodkow.html)
 - [PFR: warunki doplat](https://www.mojeppk.pl/faq/pracodawca/doplaty-od-panstwa_czy-trzeba-spelnic-jakies-watunki-aby-otrzymac-doplaty-od-panstwa.html)
 - [PFR: termin doplaty rocznej](https://www.mojeppk.pl/faq/pracodawca/doplaty-od-panstwa_kiedy-na-rachunek-uczestnika-zostanie-przekazana-doplata-roczna.html)

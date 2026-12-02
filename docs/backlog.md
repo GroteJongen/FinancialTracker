@@ -168,6 +168,12 @@ Osobna sekcja PPK obok rachunkow, reczne saldo z data, historia pensji i stawek 
 Kryteria: zmiany pensji, przerwy i wznowienia liczone wedlug okresow; bonus raz i nie przed terminem; obnizona wplata i roczne progi; brak podwojenia salda; checkbox spina sumy i wykres; historia nie cofa dzisiejszego salda w przeszlosc; brak danych nie daje fikcyjnego wyniku; idempotencja, audyt i izolacja wlascicieli.
 
 
+## FT-031 - Symulacja potencjalnego zwrotu PPK
+
+Status: Implementacja w PR.
+
+Dodaje domyslnie wylaczony checkbox w panelu PPK i profil agresywny/zbalansowany/konserwatywny. Profile mapuja grupy FZD zalezne od daty docelowej i korzystaja z annualizowanych srednich wynikow piecioletnich. Backend liczy wynik Decimal na podstawie datowanych wplat, doplat panstwa i — jesli zapisano saldo z instytucji — salda od dnia jego wyceny. Symulacja jest tylko podgladem i nie zmienia zapisanego salda, wykresu ani zwrotu przed 60. rokiem zycia.
+
 ## FT-030 - Historia zgodna z zakupami z datą wsteczną
 
 Status: Ukończone — CI zaliczyło 304 testy backendu, 50 testów przeglądarkowych, typy, lint, formatowanie, build, migracje i testy Compose.

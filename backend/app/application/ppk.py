@@ -9,7 +9,7 @@ from app.application.bonds import lock_owner
 from app.application.ppk_contracts import PpkConfig
 from app.application.purchases import PurchaseError
 from app.application.stocks import ensure_owner
-from app.domain.ppk import funding, withdrawal
+from app.domain.ppk import funding, investment_value, withdrawal
 from app.domain.purchases import business_today
 from app.domain.valuation import money
 from app.infrastructure.models import (
@@ -151,7 +151,27 @@ def get_ppk(session, owner):
         account = session.get(Account, profile.account_id)
         today = business_today()
         marks = balances(session, profile.account_id, today)
+        mark = marks[0] if marks else None
         calculated = funding(profile, today)
+        return_rates = {
+            "AGGRESSIVE": Decimal("13.40"),
+            "BALANCED": Decimal("11.50"),
+            "CONSERVATIVE": Decimal("6.80"),
+        }
+        baseline = investment_value(profile, today, Decimal(0), mark)
+        return_scenarios = {}
+        for name, rate in return_rates.items():
+            projected = investment_value(profile, today, rate, mark)
+            return_scenarios[name] = (
+                None
+                if baseline is None or projected is None
+                else {
+                    "annual_rate": format(rate, "f"),
+                    "base": money(baseline),
+                    "projected": money(projected),
+                    "gain": money(projected - baseline),
+                }
+            )
         if calculated["total"] is None:
             profile.calculated_balance = None
             profile.calculated_on = None
@@ -162,7 +182,8 @@ def get_ppk(session, owner):
             account_id=str(account.id),
             config=config(profile, account),
             estimated_funding=calculated,
-            snapshot=snapshot(profile, marks[0] if marks else None),
+            snapshot=snapshot(profile, mark),
+            return_scenarios=return_scenarios,
             balances=[
                 dict(
                     id=str(row.id), observed_on=row.observed_on.isoformat(), value=money(row.value)
