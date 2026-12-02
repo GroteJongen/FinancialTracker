@@ -32,7 +32,7 @@ const reasons: Record<string, string> = { missing_ppk_balance: 'Zapisz saldo w s
 const scopes = [['ALL', 'Wszystkie'], ['STANDARD', 'Zwykłe'], ['IKE', 'IKE'], ['IKZE', 'IKZE'], ['RETIREMENT', 'IKE + IKZE']]
 const amount = (value: string | null | undefined) => value == null ? '—' : formatDecimal(value, 2) + ' PLN'
 
-export default function Portfolio({ accounts = [], onOpenAsset, includePpk = false }: { includePpk?: boolean; accounts?: Account[]; onOpenAsset?: (listingId: string, accountId: string) => void }) {
+export default function Portfolio({ accounts = [], onOpenAsset, onQueryChange, includePpk = false }: { includePpk?: boolean; accounts?: Account[]; onOpenAsset?: (listingId: string, accountId: string) => void; onQueryChange?: (query: string) => void }) {
   const [portfolioId, setPortfolioId] = useState('')
   const [scope, setScope] = useState('ALL')
   const [version, setVersion] = useState(0)
@@ -56,6 +56,10 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
   const key = scope + '/' + portfolioId + '/' + version + '/' + includePpk
   const query = 'scope=' + scope + (portfolioId ? '&portfolio_id=' + portfolioId : '') + '&include_ppk=' + (includePpk && scope === 'ALL')
   const data = loaded?.key === key ? loaded.data : null
+
+  useEffect(() => {
+    onQueryChange?.(query)
+  }, [onQueryChange, query])
 
   useEffect(() => {
     const refresh = () => setVersion((value) => value + 1)
@@ -150,7 +154,6 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
     </div>
     <dl className="portfolio-cards">{cards.map(([label, value]) => <div key={label} className={label === 'Łączny zysk / strata' && totals?.gain?.startsWith('-') ? 'portfolio-loss' : ''}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <AnnualReturns key={scope + '/' + portfolioId} query={query} version={version} ready={!!data} />
-    <Disclosure label="Strategia inwestycyjna"><InvestmentStrategy key={scope + '/' + portfolioId} query={query} ready={!!data} version={version} /></Disclosure>
     <PortfolioHistory key={scope + '/' + portfolioId} query={query} version={version} ready={!!data} currentValue={totals?.value ?? null} />
         <div className="portfolio-chart-panel"><div>
           <h3>Struktura portfela</h3>
@@ -171,7 +174,6 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
     {error && <p role="alert" className="portfolio-warning">{error}</p>}
     {message && <p role="status" aria-label="Informacja portfela" className="valuation-note">{message}</p>}
     {currentFx?.warning && <p role="status" aria-label="Kursy NBP" className="valuation-note">{currentFx.text}</p>}
-    {data?.positions.some((item) => item.asset_class === 'BOND') && <div className="portfolio-actions"><button type="button" className="secondary-button" disabled={busy || !!currentBonds?.busy} onClick={() => { void fetchBonds() }}>Odśwież dane obligacji</button></div>}
     {currentBonds?.warning && <p role="status" aria-label="Dane obligacji" className="valuation-note">{currentBonds.text}</p>}
     {marketMessage && marketProblem && <p role="status" aria-label="Stan Yahoo" className="valuation-note">{marketMessage}</p>}
 
@@ -187,6 +189,7 @@ export default function Portfolio({ accounts = [], onOpenAsset, includePpk = fal
 
     {data && totals?.earned_interest == null && <p className="valuation-note" role="status" aria-label="Kompletność odsetek">Brakuje danych do pełnej sumy odsetek. Znane odsetki zarobione: {amount(totals?.known_earned_interest)}.</p>}
     <Disclosure label="Informacje o wycenie">
+    {data?.positions.some((item) => item.asset_class === 'BOND') && <div className="valuation-tools"><button type="button" className="text-button" disabled={busy || !!currentBonds?.busy} onClick={() => { void fetchBonds() }}>{currentBonds?.busy ? 'Odświeżanie danych obligacji…' : 'Odśwież dane obligacji'}</button></div>}
     {currentFx && !currentFx.warning && <p role="status" aria-label="Kursy NBP" className="valuation-note">{currentFx.text}</p>}
     {currentBonds && !currentBonds.warning && <p role="status" aria-label="Dane obligacji" className="valuation-note">{currentBonds.text}</p>}
     {marketMessage && !marketProblem && <p role="status" aria-label="Stan Yahoo" className="valuation-note">{marketMessage}</p>}
