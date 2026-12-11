@@ -179,3 +179,10 @@ Dodaje domyslnie wylaczony checkbox w panelu PPK i profil agresywny/zbalansowany
 Status: Ukończone — CI zaliczyło 304 testy backendu, 50 testów przeglądarkowych, typy, lint, formatowanie, build, migracje i testy Compose.
 
 Gdy zakup lub korekta zostanie dodana po zapisanej dziennej wycenie, punkt wyceny z dnia transakcji lub późniejszy staje się nieaktualny i powinien zostać odtworzony z aktualnego rejestru. Zachowujemy rzeczywistą datę zakupu i nie zmieniamy danych obserwacji w bazie. Dotyczy zakupów instrumentów, obligacji oraz wpłat. Regresja sprawdza, że późno wprowadzona obligacja z wcześniejszą datą jest widoczna w historii, a punkt nie korzysta ze snapshotu sprzed zakupu. Brak danych historycznych pozostaje jawny. Bez migracji.
+
+
+## FT-032 - Dokupienie posiadanego aktywa
+
+Status: Implementacja w PR.
+
+Dodaj działanie „Dokup” przy istniejącym zakupie instrumentu. Formularz zapisuje nową partię dla tego samego rachunku i notowania, wymagając daty, liczby jednostek i ceny jednostki, z prowizją domyślną 0. Historia, koszt, średnia cena, wynik i wykres korzystają z istniejącego rejestru zakupów. Zachowujemy obsługę ponowienia bez tworzenia duplikatu. Bez zmian modelu bazy i migracji.
