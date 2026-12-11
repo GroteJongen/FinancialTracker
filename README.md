@@ -6,7 +6,7 @@ Dodawanie instrumentu w sekcji „Instrumenty” wymaga wyboru istniejącego rac
 
 ## Historia zakupów instrumentu
 
-W sekcji „Instrumenty” karta „Historia zakupów instrumentu” łączy wybór instrumentu i rachunku z listą zakupów. Wyszukiwanie filtruje bieżącą listę po dacie, liczbie jednostek, cenie, prowizji lub lacznym koszcie zakupu; sortowanie po dacie działa w obu kierunkach (domyślnie najnowsze). „Popraw instrument” otwiera korektę wybranego zakupu, wymagającą powodu; „Zmiany instrumentu” pokazuje audyt. Formularz korekty jest domyślnie ukryty.
+W sekcji „Instrumenty” karta „Historia zakupów instrumentu” łączy wybór instrumentu i rachunku z listą zakupów. Wyszukiwanie filtruje bieżącą listę po dacie, liczbie jednostek, cenie, prowizji lub lacznym koszcie zakupu; sortowanie po dacie działa w obu kierunkach (domyślnie najnowsze). „Popraw instrument” otwiera korektę wybranego zakupu, wymagającą powodu; „Dokup” dodaje nowy zakup tego samego aktywa z datą, liczbą jednostek, ceną jednostki i prowizją; „Zmiany instrumentu” pokazuje audyt. Formularze korekty i dokupienia są domyślnie ukryte.
 
 Panel Pozycja, kafelki wyceny, formularze ręcznej ceny i nowego zakupu oraz historia cen zostały usunięte z tego widoku. Wartości aktywów i wynik są prezentowane w dashboardzie. Istniejące zakupy, ceny i audyt pozostają w bazie; wspólne API finansowe i integracje nadal działają. Zmiany historii nie usuwaja danych. Naliczanie obligacji wymaga migracji 0010, wykonywanej przy aktualizacji aplikacji.
 
