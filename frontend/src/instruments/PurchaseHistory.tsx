@@ -65,14 +65,16 @@ export default function PurchaseHistory({ accountId, accountName, listing, onBus
       currency: listing.currency,
     }
     const fingerprint = JSON.stringify(payload)
-    if (purchaseSubmission.current?.fingerprint !== fingerprint) {
-      purchaseSubmission.current = { fingerprint, requestId: crypto.randomUUID() }
-    }
+    const previousSubmission = purchaseSubmission.current
+    const requestId = previousSubmission?.fingerprint === fingerprint
+      ? previousSubmission.requestId
+      : crypto.randomUUID()
+    purchaseSubmission.current = { fingerprint, requestId }
     savingRef.current = true; setSaving(true); onBusy(true); setMessage(null)
     try {
       await request(`/api/accounts/${accountId}/purchases`, {
         method: 'POST',
-        body: JSON.stringify({ ...payload, request_id: purchaseSubmission.current.requestId }),
+        body: JSON.stringify({ ...payload, request_id: requestId }),
       })
       purchaseSubmission.current = null
       setAdding(false)
