@@ -126,3 +126,8 @@ Rzeczywista data zakupu pozostaje źródłem daty posiadania aktywa. Jeśli zaku
 Stopy dla trzech profili sa wyprowadzone z piecioletnich wynikow historycznych grup funduszy zdefiniowanej daty, a nie z deklarowanej prognozy. Konserwatywny koszyk to FZD 2020-2030, zbalansowany 2035-2045, agresywny 2050-2065. Annualizujemy skumulowany wynik kazdej grupy i usredniamy roczne wyniki w koszyku; wartosci referencyjne na 30.11.2026 to odpowiednio 6,8%, 11,5% i 13,4%.
 
 Backend Decimal symuluje kazda date wyliczonej wplaty i doplaty osobno. Przy saldzie recznym stosuje stope od dnia salda i dolicza tylko pozniejsze wplaty, aby uniknac podwojnego zliczenia. Braki wynagrodzenia w tym okresie zwracaja null. Checkbox i wybrany profil nie sa trwale zapisywane, nie zmieniaja snapshotu, historii portfela ani symulacji zwrotu przed 60. rokiem zycia. To wariant edukacyjny, nie gwarantowany wynik funduszu.
+
+
+## ADR-042 - Dokupienie jako nowa partia tego samego aktywa
+
+Dokupienie nie tworzy drugiego instrumentu ani notowania. Interfejs dodaje nową operację zakupu dla bieżącego rachunku i notowania przez istniejący endpoint tworzenia zakupu; zapis zachowuje audyt utworzenia i idempotencję request_id. Wymagane są data, liczba jednostek i cena jednostki, prowizja domyślnie wynosi zero. Istniejące obliczenia agregujące wszystkie partie aktualizują koszt, średni koszt, wynik, historię zakupów i wykres; nie potrzeba migracji.
